@@ -5,7 +5,7 @@ import { useWallet } from "@/hooks/useWallet";
 import { useAsync } from "@/hooks/useAsync";
 import { getSubscriptionAllowance, refreshAllowance } from "@/lib/contracts";
 import { formatAmount } from "@/lib/format";
-import type { Subscription } from "@/types";
+import { SubStatus, type Subscription } from "@/types";
 
 export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
   const { address, network } = useWallet();
@@ -14,8 +14,11 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
   // Group subscriptions by token and calculate total needed
   const tokenNeeds = subs.reduce(
     (acc, sub) => {
+      if (sub.status !== SubStatus.Active && sub.status !== SubStatus.Paused) return acc;
+      const remaining = sub.totalCap > sub.totalCharged ? sub.totalCap - sub.totalCharged : 0n;
+      if (remaining === 0n) return acc;
       if (!acc[sub.token]) acc[sub.token] = 0n;
-      acc[sub.token] += sub.amountPerPeriod;
+      acc[sub.token] += remaining;
       return acc;
     },
     {} as Record<string, bigint>,

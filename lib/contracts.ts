@@ -110,6 +110,11 @@ export const SUBSCRIPTION_ERRORS: ErrorTable = {
   24: "The contracts are already linked.",
   25: "Plans aren't available on this deployment.",
   26: "The registry couldn't record this change, so nothing was changed.",
+  27: "This batch is too large. Submit fewer subscriptions at a time.",
+  28: "The merchant ended this subscription. No further charges can occur.",
+  29: "This list is too large. Request fewer entries at a time.",
+  30: "This subscription has expired. No charge was made.",
+  31: "The subscription expiry is invalid. Review it before trying again.",
 };
 
 export const PLAN_ERRORS: ErrorTable = {

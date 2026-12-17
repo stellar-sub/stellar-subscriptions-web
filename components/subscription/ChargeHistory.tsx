@@ -2,6 +2,7 @@
 
 import { useAsync } from "@/hooks/useAsync";
 import { useWallet } from "@/hooks/useWallet";
+import { explorerTxUrl } from "@/lib/stellar";
 import { getAllCharges } from "@/lib/contracts";
 import { formatAmount } from "@/lib/format";
 import { TokenAmount } from "@/components/ui/TokenAmount";
@@ -59,7 +60,7 @@ export function ChargeHistory({ subscriptionId, token }: { subscriptionId: numbe
                 </p>
               </div>
               <a
-                href={`https://stellar.expert/explorer/testnet/tx/${charge.txHash}`}
+                href={explorerTxUrl(network, charge.txHash)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs text-brand hover:underline"
