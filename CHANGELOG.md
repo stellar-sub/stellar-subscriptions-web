@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Read the correct token loading/error fields in committed spend rows. (#408)
+
+### Fixed
+
 - Display allowance token symbols with a shortened-address fallback. (#407)
 
 ### Fixed
