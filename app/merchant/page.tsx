@@ -11,6 +11,7 @@ import { useMerchantPlans } from '@/hooks/usePlans';
 import { useToken } from '@/hooks/useToken';
 import { useMerchantStats } from '@/hooks/useMerchantStats';
 import { getTokenBalance } from '@/lib/contracts';
+import { getFriendbotUrl } from '@/lib/stellar-account';
 import { MerchantChargedToday } from '@/components/merchant/ChargedToday';
 
 const SHARE_FLAG_KEY = 'merchant:hasSharedPlanLink';
@@ -24,7 +25,7 @@ type ChecklistItem = {
 };
 
 export default function MerchantDashboardPage() {
-  const { address, connect, isConnecting } = useWallet();
+  const { address, connect, connecting, network } = useWallet();
   const { plans, isLoading: plansLoading, error: plansError } = useMerchantPlans(address);
   const { token } = useToken();
   const {
@@ -37,15 +38,18 @@ export default function MerchantDashboardPage() {
   const [balance, setBalance] = useState<bigint | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [hasShared, setHasShared] = useState(false);
+  const [origin, setOrigin] = useState('');
+  const shareFlagKey = `${SHARE_FLAG_KEY}:${network}:${address ?? "disconnected"}`;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    setOrigin(window.location.origin);
     try {
-      setHasShared(window.localStorage.getItem(SHARE_FLAG_KEY) === 'true');
+      setHasShared(window.localStorage.getItem(shareFlagKey) === 'true');
     } catch {
       setHasShared(false);
     }
-  }, []);
+  }, [shareFlagKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,7 +107,7 @@ export default function MerchantDashboardPage() {
   const markShared = () => {
     setHasShared(true);
     try {
-      window.localStorage.setItem(SHARE_FLAG_KEY, 'true');
+      window.localStorage.setItem(shareFlagKey, 'true');
     } catch {
       // ignore storage failures
     }
@@ -118,16 +122,16 @@ export default function MerchantDashboardPage() {
         done: Boolean(address),
         action: address
           ? undefined
-          : { label: isConnecting ? 'Connecting…' : 'Connect wallet', onClick: connect },
+          : { label: connecting ? 'Connecting…' : 'Connect wallet', onClick: connect },
       },
       {
         key: 'fund',
         title: 'Fund your account',
-        description: 'Add the native token to your wallet so you can create a plan.',
+        description: network === 'testnet' ? 'Request test XLM from Friendbot to fund your account.' : 'Fund this address with XLM from your wallet or exchange, allowing for the account reserve and network fees.',
         done: isFunded,
         action:
-          address && !isFunded
-            ? { label: balanceLoading ? 'Checking balance…' : 'Fund account', href: '/merchant/fund' }
+          address && !isFunded && network === 'testnet'
+            ? { label: balanceLoading ? 'Checking balance…' : 'Fund account', href: getFriendbotUrl(address) }
             : undefined,
       },
       {
@@ -148,7 +152,7 @@ export default function MerchantDashboardPage() {
             : undefined,
       },
     ];
-  }, [address, isConnecting, connect, isFunded, balanceLoading, hasPlans, hasShared]);
+  }, [address, network, connecting, connect, isFunded, balanceLoading, hasPlans, hasShared]);
 
   const showChecklist = !hasPlans;
 
@@ -257,7 +261,9 @@ export default function MerchantDashboardPage() {
                   </div>
                   {!item.done && item.action && (
                     <div className="flex-none">
-                      {item.action.href ? (
+                      {item.key === 'share' && plans[0] && origin ? (
+                        <CopyButton value={`${origin}/plans/${plans[0].id}`} label="Copy plan link" onCopied={markShared} />
+                      ) : item.action.href ? (
                         <Link
                           href={item.action.href}
                           className="text-sm font-medium text-blue-600 hover:text-blue-700"
@@ -268,7 +274,7 @@ export default function MerchantDashboardPage() {
                         <button
                           type="button"
                           onClick={item.action.onClick}
-                          disabled={item.key === 'connect' && isConnecting}
+                          disabled={item.key === 'connect' && connecting}
                           className="text-sm font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50"
                         >
                           {item.action.label}
@@ -328,13 +334,7 @@ export default function MerchantDashboardPage() {
                     >
                       View public page
                     </Link>
-                    <button
-                      type="button"
-                      onClick={markShared}
-                      className="text-sm font-medium text-gray-600 hover:text-gray-900"
-                    >
-                      Copy link
-                    </button>
+                    <CopyButton value={`${origin}/plans/${plan.id}`} label="Copy plan link" onCopied={markShared} />
                   </div>
                 </li>
               ))}
