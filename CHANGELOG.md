@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- bound billing days to the u32 ledger interval. (#396)
+
+### Fixed
+
+- reuse shared amount parsing and formatting. (#395)
+
+### Fixed
+
+- use the connected wallet as the merchant. (#394)
+
+### Fixed
+
+- map token validity flags into form errors. (#393)
+
 ## [0.1.0] - 2024-01-01
 
 ### Added
