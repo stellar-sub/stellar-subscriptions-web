@@ -2,6 +2,7 @@
 
 import { useAsync } from "@/hooks/useAsync";
 import { useWallet } from "@/hooks/useWallet";
+import type { Network } from "@/types";
 import { getActivePlans, getPlan, getPlansByMerchant } from "@/lib/contracts";
 
 /**
@@ -41,7 +42,7 @@ function writeCache(key: string, data: unknown): void {
  * Repeated prefetches (hover + focus) reuse the in-flight promise or the
  * fresh cache entry instead of issuing another request.
  */
-function fetchPlanOnce(network: string, id: number): Promise<unknown> {
+function fetchPlanOnce(network: Network, id: number): Promise<unknown> {
   const key = cacheKey(network, `plan:${id}`);
   const cached = readCache(key);
   if (cached && !cached.stale) return Promise.resolve(cached.data);
@@ -89,7 +90,7 @@ export function invalidatePlans(): void {
  * Safe to call repeatedly: fresh cache entries and in-flight requests are
  * reused, so no request is repeated.
  */
-export function prefetchPlan(network: string, id: number): void {
+export function prefetchPlan(network: Network, id: number): void {
   void fetchPlanOnce(network, id).catch(() => {
     /* prefetch is best-effort; the detail page will retry on mount */
   });
