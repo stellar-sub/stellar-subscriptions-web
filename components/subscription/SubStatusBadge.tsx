@@ -16,6 +16,11 @@ const BADGES: Record<SubStatus, { label: string; hint: string; tone: string }> =
     hint: "Final. No further charges can ever happen.",
     tone: "border-line bg-raised text-fg",
   },
+  [SubStatus.MerchantEnded]: {
+    label: "Merchant ended",
+    hint: "The merchant ended this subscription. No further charges can occur.",
+    tone: "border-line bg-raised text-fg",
+  },
   [SubStatus.Exhausted]: {
     label: "Cap reached",
     hint: "The full cap has been charged. No further charges are possible.",

@@ -15,7 +15,7 @@ import { SubStatus, type Subscription } from "@/types";
  * never be charged again.
  */
 export function isFinal(sub: Pick<Subscription, "status">): boolean {
-  return sub.status === SubStatus.Cancelled || sub.status === SubStatus.Exhausted;
+  return sub.status === SubStatus.Cancelled || sub.status === SubStatus.Exhausted || sub.status === SubStatus.MerchantEnded;
 }
 
 /**

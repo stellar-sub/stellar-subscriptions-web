@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- preserve plan description and subscriber counts. (#400)
+
+### Fixed
+
+- preserve trial and expiry fields when decoding subscriptions. (#399)
+
+### Fixed
+
+- recognize merchant-ended subscriptions in status displays. (#398)
+
+### Fixed
+
+- start a shared ledger-based interval preset control. (#397)
+
 ## [0.1.0] - 2024-01-01
 
 ### Added

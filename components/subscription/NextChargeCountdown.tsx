@@ -32,6 +32,9 @@ export function NextChargeCountdown({ sub, latestLedger, latestClosedAt }: NextC
   const { network } = useWallet();
   const { sequence, observedAt, stale } = useLedger(network);
 
+  if (sub.status === SubStatus.MerchantEnded) {
+    return <Line label="Next charge" value="None — ended by merchant" />;
+  }
   if (sub.status === SubStatus.Cancelled) {
     return <Line label="Next charge" value="None — cancelled" />;
   }
