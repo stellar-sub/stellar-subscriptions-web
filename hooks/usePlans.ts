@@ -2,6 +2,7 @@
 
 import { useAsync } from "@/hooks/useAsync";
 import { useWallet } from "@/hooks/useWallet";
+import type { Network } from "@/types";
 import { getActivePlans, getPlan, getPlansByMerchant } from "@/lib/contracts";
 
 /**
@@ -41,7 +42,7 @@ function writeCache(key: string, data: unknown): void {
  * Repeated prefetches (hover + focus) reuse the in-flight promise or the
  * fresh cache entry instead of issuing another request.
  */
-function fetchPlanOnce(network: string, id: number): Promise<unknown> {
+function fetchPlanOnce(network: Network, id: number): Promise<unknown> {
   const key = cacheKey(network, `plan:${id}`);
   const cached = readCache(key);
   if (cached && !cached.stale) return Promise.resolve(cached.data);
@@ -89,7 +90,7 @@ export function invalidatePlans(): void {
  * Safe to call repeatedly: fresh cache entries and in-flight requests are
  * reused, so no request is repeated.
  */
-export function prefetchPlan(network: string, id: number): void {
+export function prefetchPlan(network: Network, id: number): void {
   void fetchPlanOnce(network, id).catch(() => {
     /* prefetch is best-effort; the detail page will retry on mount */
   });
@@ -99,31 +100,19 @@ export function prefetchPlan(network: string, id: number): void {
 export function usePlans() {
   const { network } = useWallet();
   const key = cacheKey(network, "active");
-  return useAsync(() => getActivePlans(network), [network], {
-    cacheKey: key,
-    readCache,
-    writeCache,
-  });
+  return useAsync(() => getActivePlans(network), [network], key ?? undefined);
 }
 
 /** One plan by id; idle while `id` is null. */
 export function usePlan(id: number | null) {
   const { network } = useWallet();
   const key = id === null ? null : cacheKey(network, `plan:${id}`);
-  return useAsync(id === null ? null : () => fetchPlanOnce(network, id), [network, id], {
-    cacheKey: key,
-    readCache,
-    writeCache,
-  });
+  return useAsync(id === null ? null : () => fetchPlanOnce(network, id), [network, id], key ?? undefined);
 }
 
 /** Every plan a merchant published, active or not; idle without a merchant. */
 export function useMerchantPlans(merchant: string | null) {
   const { network } = useWallet();
   const key = merchant ? cacheKey(network, `merchant:${merchant}`) : null;
-  return useAsync(merchant ? () => getPlansByMerchant(network, merchant) : null, [network, merchant], {
-    cacheKey: key,
-    readCache,
-    writeCache,
-  });
+  return useAsync(merchant ? () => getPlansByMerchant(network, merchant) : null, [network, merchant], key ?? undefined);
 }

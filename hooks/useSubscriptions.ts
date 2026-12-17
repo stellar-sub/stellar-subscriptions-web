@@ -52,13 +52,7 @@ export function useSubscriptions(subscriber: string | null) {
       ? () => fetchOnce(key, () => getSubscriptionsBySubscriber(network, subscriber))
       : null,
     [network, subscriber],
-    key
-      ? {
-          cacheKey: key,
-          readCache: <T>() => readCache<T>(key),
-          writeCache: <T>(data: T) => writeCache(key, data),
-        }
-      : undefined,
+    key ?? undefined,
   );
 }
 
@@ -71,13 +65,7 @@ export function useMerchantSubscriptions(merchant: string | null) {
       ? () => fetchOnce(key, () => getSubscriptionsByMerchant(network, merchant))
       : null,
     [network, merchant],
-    key
-      ? {
-          cacheKey: key,
-          readCache: <T>() => readCache<T>(key),
-          writeCache: <T>(data: T) => writeCache(key, data),
-        }
-      : undefined,
+    key ?? undefined,
   );
 }
 
@@ -88,12 +76,6 @@ export function useSubscription(id: number | null) {
   return useAsync(
     id !== null && key ? () => fetchOnce(key, () => getSubscription(network, id)) : null,
     [network, id],
-    key
-      ? {
-          cacheKey: key,
-          readCache: <T>() => readCache<T>(key),
-          writeCache: <T>(data: T) => writeCache(key, data),
-        }
-      : undefined,
+    key ?? undefined,
   );
 }
