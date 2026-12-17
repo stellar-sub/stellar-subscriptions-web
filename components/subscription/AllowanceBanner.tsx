@@ -28,12 +28,7 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
       ? async () => {
           const result: Record<string, bigint> = {};
           for (const token of Object.keys(tokenNeeds)) {
-            try {
-              const allowance = await getSubscriptionAllowance(network, token, address);
-              result[token] = allowance;
-            } catch {
-              result[token] = 0n;
-            }
+            result[token] = await getSubscriptionAllowance(network, token, address);
           }
           return result;
         }
@@ -45,6 +40,13 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
     ([token, needed]) => (allowances.data?.[token] || 0n) < needed,
   );
 
+  if (allowances.error) {
+    return <div className="card space-y-2 p-4" role="alert">
+      <p>Unable to check token allowances. Their current amounts are unknown.</p>
+      <button type="button" onClick={allowances.reload} className="btn-secondary">Retry allowance check</button>
+    </div>;
+  }
+  if (allowances.loading || allowances.data === undefined) return null;
   if (insufficientTokens.length === 0) return null;
 
   const handleRefresh = async () => {
