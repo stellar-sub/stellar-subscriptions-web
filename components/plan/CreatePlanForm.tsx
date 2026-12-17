@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { TxProgress } from '@/components/ui/TxProgress';
 import { TokenSelect } from '@/components/plan/TokenSelect';
 import { useTx } from '@/hooks/useTx';
+import { useWallet } from '@/hooks/useWallet';
 import { invalidatePlans } from '@/hooks/usePlans';
 import { createPlan, nativeTokenId, type TokenInfo } from '@/lib/contracts';
 
@@ -44,11 +45,15 @@ function parseAmount(input: string, decimals: number): bigint | null {
 }
 
 export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
+  const { network } = useWallet();
   const [token, setToken] = useState<TokenSelection>({
-    tokenId: nativeTokenId,
+    tokenId: nativeTokenId(network),
     info: null,
     error: null,
   });
+  useEffect(() => {
+    setToken({ tokenId: nativeTokenId(network), info: null, error: null });
+  }, [network]);
   const [amountInput, setAmountInput] = useState('');
   const [chargesInput, setChargesInput] = useState(String(DEFAULT_CHARGES));
   const [periodInput, setPeriodInput] = useState('30');
@@ -179,6 +184,7 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <TokenSelect
+          network={network}
           value={token.tokenId}
           onChange={(selection) =>
             setToken({
