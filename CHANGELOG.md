@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Display allowance token symbols with a shortened-address fallback. (#407)
+
+### Fixed
+
 - Show failed allowance reads as unknown with a retry instead of zero. (#406)
 
 ### Fixed

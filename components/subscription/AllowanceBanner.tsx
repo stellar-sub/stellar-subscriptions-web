@@ -5,7 +5,8 @@ import { TxProgress } from "@/components/ui/TxProgress";
 import { useWallet } from "@/hooks/useWallet";
 import { useAsync } from "@/hooks/useAsync";
 import { getSubscriptionAllowance, refreshAllowance } from "@/lib/contracts";
-import { formatAmount } from "@/lib/format";
+import { shortAddress } from "@/lib/format";
+import { useToken } from "@/hooks/useToken";
 import type { Subscription } from "@/types";
 
 export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
@@ -62,9 +63,9 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
     <div className="space-y-2 rounded border border-warn/30 bg-warn/10 p-4">
       <h3 className="font-medium text-warn">Token allowance expired or insufficient</h3>
       <p className="text-sm text-warn">
-        {insufficientTokens.length === 1
-          ? `Your allowance for ${insufficientTokens[0][0]} is too low. `
-          : `Your allowances for ${insufficientTokens.map(([t]) => t).join(", ")} are too low. `}
+        Your allowance is too low for {insufficientTokens.map(([token], index) => (
+          <span key={token}>{index > 0 ? ", " : ""}<TokenLabel token={token} /></span>
+        ))}.{" "}
         Charges may fail until you refresh it.
       </p>
       <TxProgress phase={tx.phase} hash={tx.hash} error={tx.error} network={network} />
@@ -77,4 +78,9 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
       </button>
     </div>
   );
+}
+
+function TokenLabel({ token }: { token: string }) {
+  const { data } = useToken(token);
+  return <span title={token}>{data?.symbol || shortAddress(token)}</span>;
 }
