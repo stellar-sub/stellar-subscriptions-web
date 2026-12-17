@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useTx } from "@/hooks/useTx";
+import { TxProgress } from "@/components/ui/TxProgress";
 import { useWallet } from "@/hooks/useWallet";
 import { useAsync } from "@/hooks/useAsync";
 import { getSubscriptionAllowance, refreshAllowance } from "@/lib/contracts";
@@ -9,7 +10,8 @@ import type { Subscription } from "@/types";
 
 export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
   const { address, network } = useWallet();
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const tx = useTx();
+  const isRefreshing = tx.pending;
 
   // Group subscriptions by token and calculate total needed
   const tokenNeeds = subs.reduce(
@@ -47,15 +49,11 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
 
   const handleRefresh = async () => {
     if (!address) return;
-    setIsRefreshing(true);
-    try {
-      for (const [token] of insufficientTokens) {
-        await refreshAllowance(network, token, address);
-      }
-      allowances.reload();
-    } finally {
-      setIsRefreshing(false);
+    for (const [token] of insufficientTokens) {
+      const result = await tx.run((ctx) => refreshAllowance(ctx, token));
+      if (result === null) return;
     }
+    allowances.reload();
   };
 
   return (
@@ -67,6 +65,7 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
           : `Your allowances for ${insufficientTokens.map(([t]) => t).join(", ")} are too low. `}
         Charges may fail until you refresh it.
       </p>
+      <TxProgress phase={tx.phase} hash={tx.hash} error={tx.error} network={network} />
       <button
         onClick={handleRefresh}
         disabled={isRefreshing}
