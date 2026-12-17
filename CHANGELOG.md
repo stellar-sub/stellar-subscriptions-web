@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- invalidate all three caches after confirmed transactions. (#411)
+
+### Fixed
+
 - type plan prefetch networks with Network. (#410)
 
 ### Fixed

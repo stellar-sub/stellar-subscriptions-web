@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContractError, explorerTxUrl, type WriteCtx } from "@/lib/stellar";
 import { useWallet } from "@/hooks/useWallet";
+import { invalidateAllCaches } from "@/hooks/invalidateCaches";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { TxPhase, TxResult } from "@/types";
 
@@ -70,6 +71,7 @@ export function useTx(): TxState {
       setPhase("building");
       try {
         const result = await action(writeCtx(setPhase));
+        invalidateAllCaches();
         setHash(result.hash);
         setPhase("success");
         return result;
