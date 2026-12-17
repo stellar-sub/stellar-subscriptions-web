@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Read the correct token loading/error fields in committed spend rows. (#408)
+
+### Fixed
+
+- Display allowance token symbols with a shortened-address fallback. (#407)
+
+### Fixed
+
+- Show failed allowance reads as unknown with a retry instead of zero. (#406)
+
+### Fixed
+
+- Track allowance refresh transactions with wallet progress and confirmed-success reloads. (#405)
+
 ## [0.1.0] - 2024-01-01
 
 ### Added
