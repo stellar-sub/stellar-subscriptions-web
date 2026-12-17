@@ -68,7 +68,7 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
         ))}.{" "}
         Charges may fail until you refresh it.
       </p>
-      <TxProgress phase={tx.phase} hash={tx.hash} error={tx.error} network={network} />
+      <TxProgress phase={tx.phase} hash={tx.hash} error={tx.error} network={network} successText="Allowance refresh confirmed" />
       <button
         onClick={handleRefresh}
         disabled={isRefreshing}
