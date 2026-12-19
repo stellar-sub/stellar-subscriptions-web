@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useTx } from '@/lib/useTx';
+import { useTx } from '@/hooks/useTx';
 import { deactivatePlan } from '@/lib/contracts';
 import { invalidatePlans } from '@/hooks/usePlans';
-import { TxProgress } from '@/components/TxProgress';
+import { TxProgress } from '@/components/ui/TxProgress';
+import { useWallet } from '@/hooks/useWallet';
 
 interface DeactivatePlanButtonProps {
   planId: string | number;
@@ -16,21 +17,19 @@ export function DeactivatePlanButton({
   onDeactivated,
 }: DeactivatePlanButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const { run, status, error, reset } = useTx();
+  const { run, phase, hash, error, pending, reset } = useTx();
+  const { network } = useWallet();
 
   const handleConfirm = async () => {
-    try {
-      await run(() => deactivatePlan(planId));
-      invalidatePlans();
-      setIsOpen(false);
-      onDeactivated?.();
-    } catch {
-      // Error surfaced via TxProgress
-    }
+    const result = await run((ctx) => deactivatePlan(ctx, Number(planId)));
+    if (!result) return; // Error surfaced via TxProgress; keep dialog open
+    invalidatePlans();
+    setIsOpen(false);
+    onDeactivated?.();
   };
 
   const handleClose = () => {
-    if (status === 'pending') return;
+    if (pending) return;
     setIsOpen(false);
     reset();
   };
@@ -73,14 +72,20 @@ export function DeactivatePlanButton({
             </div>
 
             <div className="mt-4">
-              <TxProgress status={status} error={error} />
+              <TxProgress
+                phase={phase}
+                hash={hash}
+                error={error}
+                network={network}
+                successText="Plan deactivated"
+              />
             </div>
 
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={handleClose}
-                disabled={status === 'pending'}
+                disabled={pending}
                 className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
                 Cancel
@@ -88,10 +93,10 @@ export function DeactivatePlanButton({
               <button
                 type="button"
                 onClick={handleConfirm}
-                disabled={status === 'pending'}
+                disabled={pending}
                 className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
               >
-                {status === 'pending' ? 'Deactivating…' : 'Deactivate plan'}
+                {pending ? 'Deactivating…' : 'Deactivate plan'}
               </button>
             </div>
           </div>

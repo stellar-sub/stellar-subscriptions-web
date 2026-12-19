@@ -11,7 +11,7 @@ import { LoadingBlock } from "@/components/ui/Spinner";
 
 export function ChargeHistory({ subscriptionId, token }: { subscriptionId: number; token: string }) {
   const { network } = useWallet();
-  const charges = useAsync(() => getAllCharges(network), [network]);
+  const charges = useAsync(() => getAllCharges(network, subscriptionId), [network, subscriptionId]);
 
   if (charges.error) {
     return (
@@ -31,13 +31,16 @@ export function ChargeHistory({ subscriptionId, token }: { subscriptionId: numbe
     );
   }
 
-  const subCharges = charges.data.filter((c) => c.subscriptionId === subscriptionId);
+  const subCharges = charges.data;
 
   if (subCharges.length === 0) {
     return (
       <div className="space-y-2">
         <h2 className="text-lg font-semibold text-fg">Charge history</h2>
         <EmptyState title="No charges yet" description="No charges have been taken from this subscription." />
+        <p className="text-xs text-muted">
+          Showing recent charges only — RPC nodes keep a limited window of recent ledgers.
+        </p>
       </div>
     );
   }
@@ -45,6 +48,9 @@ export function ChargeHistory({ subscriptionId, token }: { subscriptionId: numbe
   return (
     <section className="space-y-4 rounded border border-line p-6">
       <h2 className="text-lg font-semibold text-fg">Charge history</h2>
+      <p className="text-xs text-muted">
+        Showing recent charges only — RPC nodes keep a limited window of recent ledgers.
+      </p>
       <div className="space-y-3">
         {subCharges.map((charge) => {
           const estimatedDate = new Date(charge.closedAt);

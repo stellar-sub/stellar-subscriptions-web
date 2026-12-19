@@ -570,6 +570,36 @@ export async function getChargeEvents(
 }
 
 /**
+ * Every `charged` event for one subscription that the RPC node still holds.
+ * RPC nodes keep a limited window of recent ledgers, so this is recent
+ * history, not all-time history. Older history needs an indexer.
+ */
+export async function getAllCharges(
+  network: Network,
+  subscriptionId: number,
+): Promise<ChargeEvent[]> {
+  const server = getServer(network);
+  const { oldest } = await getEventWindow(network);
+  const filters: rpc.Api.EventFilter[] = [
+    {
+      type: "contract",
+      contractIds: [ids(network).subscription],
+      topics: [
+        [
+          nativeToScVal("charged", { type: "symbol" }).toXDR("base64"),
+          arg.u64(subscriptionId).toXDR("base64"),
+          "*",
+        ],
+      ],
+    },
+  ];
+
+  const fromLedger = oldest + WINDOW_MARGIN;
+  const { events } = await walkEvents(server, filters, decodeChargeEvent, fromLedger);
+  return events;
+}
+
+/**
  * An *estimate* of when `ledger` closed (past) or will close (future), derived
  * from the latest ledger's close time and the average ledger interval. Ledgers
  * can close faster or slower than the average, so callers must label this as
