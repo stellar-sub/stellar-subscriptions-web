@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSubscriptions } from "@/hooks/useSubscriptions";
 import { useTx } from "@/hooks/useTx";
-import { pauseSubscription } from "@/lib/contract";
+import { pauseSubscription } from "@/lib/contracts";
 import { sortForDisplay } from "@/lib/subscription";
 import { scoreHealth, type HealthLevel } from "@/lib/subscription-health";
 import { CommittedSpend } from "@/components/subscription/CommittedSpend";
@@ -130,8 +130,12 @@ function Subscriptions({ address }: { address: string }) {
     const results: PauseAllResult[] = [];
     for (const sub of activeSubs) {
       try {
-        await tx.run(() => pauseSubscription(address, sub.id));
-        results.push({ sub, ok: true });
+        const result = await tx.run((ctx) => pauseSubscription(ctx, sub.id));
+        if (result) {
+          results.push({ sub, ok: true });
+        } else {
+          results.push({ sub, ok: false, error: "Transaction failed" });
+        }
       } catch (err) {
         results.push({ sub, ok: false, error: err instanceof Error ? err.message : String(err) });
       }

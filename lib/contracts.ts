@@ -13,6 +13,7 @@ import {
   NETWORKS,
   arg,
   getEventWindow,
+  getServer,
   invokeContract,
   readContract,
   walkEvents,

@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { useMerchantSubscriptions } from '@/hooks/useSubscriptions';
 import { useLedger } from '@/hooks/useLedger';
 import { useTx } from '@/hooks/useTx';
 import { useWallet } from '@/hooks/useWallet';
@@ -38,17 +37,21 @@ function isUserDeclined(error: unknown): boolean {
   );
 }
 
-export function ChargeAllButton() {
+export interface ChargeAllButtonProps {
+  subscriptions: Subscription[];
+  onCharged?: () => void;
+}
+
+export function ChargeAllButton({ subscriptions, onCharged }: ChargeAllButtonProps) {
   const { network } = useWallet();
   const { sequence } = useLedger(network);
-  const { data: subscriptions } = useMerchantSubscriptions(null);
   const { run } = useTx();
 
   const [state, setState] = useState<RunState>({ phase: 'idle' });
 
   const due = useMemo<Subscription[]>(() => {
     if (!subscriptions || sequence === null) return [];
-    return dueSubscriptions(subscriptions as Subscription[], sequence, () => true);
+    return dueSubscriptions(subscriptions, sequence, () => true);
   }, [subscriptions, sequence]);
 
   const disabled = state.phase === 'running' || due.length === 0;
@@ -73,7 +76,11 @@ export function ChargeAllButton() {
       setState({ phase: 'running', current: i + 1, total });
       try {
         const result = await run((ctx) => charge(ctx, sub.id));
-        results.push({ id: sub.id, status: 'charged', txHash: (result as { hash?: string })?.hash });
+        if (result === null) {
+          results.push({ id: sub.id, status: 'skipped', reason: 'Charge failed' });
+        } else {
+          results.push({ id: sub.id, status: 'charged', txHash: (result as { hash?: string })?.hash });
+        }
       } catch (error) {
         if (isUserDeclined(error)) {
           results.push({ id: sub.id, status: 'skipped', reason: 'Signature declined' });
@@ -81,13 +88,15 @@ export function ChargeAllButton() {
             results.push({ id: due[j].id, status: 'skipped', reason: 'Not attempted' });
           }
           setState({ phase: 'done', results });
+          onCharged?.();
           return;
         }
         results.push({ id: sub.id, status: 'skipped', reason: error instanceof Error ? error.message : 'Charge failed' });
       }
     }
     setState({ phase: 'done', results });
-  }, [due, run]);
+    onCharged?.();
+  }, [due, run, onCharged]);
 
   const handleClose = useCallback(() => setState({ phase: 'idle' }), []);
 

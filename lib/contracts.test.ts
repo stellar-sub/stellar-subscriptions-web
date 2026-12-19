@@ -22,9 +22,7 @@ import { planFixture, registryStatsFixture } from "@/test/mocks/fixtures";
 
 const mockGetEvents = vi.fn();
 const mockGetHealth = vi.fn();
-const mockGetEvents = jest.fn();
-const mockGetHealth = jest.fn();
-const mockReadContract = jest.fn();
+const mockReadContract = vi.fn();
 
 jest.mock("@stellar/stellar-sdk", () => {
   const actual = jest.requireActual("@stellar/stellar-sdk");
@@ -416,6 +414,7 @@ describe("getChargeEvents", () => {
     // fromLedger is the node's oldest ledger plus a safety margin.
     expect(result.fromLedger).toBeGreaterThan(4_000_000);
     expect(result.fromLedger).toBeLessThanOrEqual(4_200_000);
+    expect(result.latestLedger).toBe(4_100_100);
   });
 
   it("follows the cursor across pages", async () => {
@@ -433,15 +432,6 @@ describe("getChargeEvents", () => {
         latestLedger: 4_200_000,
       })
       .mockResolvedValueOnce({ events: [], cursor: "18038866938167296-1", latestLedger: 4_200_000 });
-        cursor: "1-1",
-        latestLedger: 4_100_100,
-      })
-      .mockResolvedValueOnce({
-        events: [chargedEvent({ id: "1-2", ledger: 4_100_100, amount: 2n })],
-        cursor: "1-2",
-        latestLedger: 4_100_100,
-      })
-      .mockResolvedValueOnce({ events: [], cursor: "1-2", latestLedger: 4_100_100 });
 
     const result = await getChargeEvents("testnet", MERCHANT);
 
