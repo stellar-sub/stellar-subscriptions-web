@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import PlanDetailPage, { generateMetadata } from './page';
+import { sanitizePlanName } from '@/lib/sanitizePlanName';
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -53,5 +54,16 @@ describe('generateMetadata', () => {
     expect(metadata.description).toContain('USDC');
     expect(metadata.description).toContain('monthly');
     expect(metadata.openGraph?.image).toBeDefined();
+  });
+});
+
+describe('sanitizePlanName', () => {
+  it('strips angle brackets and normalizes whitespace', () => {
+    expect(sanitizePlanName('  <Pro>   Subscription  ')).toBe('Pro Subscription');
+  });
+
+  it('returns an empty string for missing names', () => {
+    expect(sanitizePlanName(undefined)).toBe('');
+    expect(sanitizePlanName(null)).toBe('');
   });
 });

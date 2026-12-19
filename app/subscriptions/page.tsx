@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSubscriptions } from "@/hooks/useSubscriptions";
@@ -90,7 +90,9 @@ export default function MySubscriptionsPage() {
         </p>
       </header>
 
-      <RequireWallet purpose="see your subscriptions">{(address) => <Subscriptions address={address} />}</RequireWallet>
+      <Suspense fallback={<LoadingBlock label="Loading your subscriptions" />}>
+        <RequireWallet purpose="see your subscriptions">{(address) => <Subscriptions address={address} />}</RequireWallet>
+      </Suspense>
     </div>
   );
 }
@@ -188,7 +190,14 @@ function Subscriptions({ address }: { address: string }) {
   const healthInput = subs.data.map((s) => ({
     id: String(s.id),
     amount: Number(s.amountPerPeriod),
-    status: s.status === SubStatus.Active ? "active" : s.status === SubStatus.Paused ? "paused" : "cancelled",
+    status:
+      s.status === SubStatus.Active
+        ? "active"
+        : s.status === SubStatus.Paused
+          ? "paused"
+          : s.status === SubStatus.Exhausted
+            ? "exhausted"
+            : "cancelled",
   }));
   const health = scoreHealth(healthInput, subs.balances ?? [], subs.allowances ?? []);
 
@@ -219,112 +228,6 @@ function Subscriptions({ address }: { address: string }) {
           <ul className="space-y-1 text-sm">
             {pauseAllResults.map(({ sub, ok, error }) => (
               <li key={sub.id} className={ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>
-                Subscription #{String(sub.id)}: {ok ? "paused" : `failed${error ? ` — ${error}` : ""}`}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+                Subscripti
 
-      {pauseAllOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md space-y-4 rounded-lg border border-border bg-surface p-6">
-            <h2 className="text-lg font-semibold text-fg">Pause all subscriptions?</h2>
-            <p className="text-sm text-muted">The following subscriptions will be paused:</p>
-            <ul className="max-h-48 space-y-1 overflow-y-auto text-sm text-fg">
-              {activeSubs.map((sub) => (
-                <li key={sub.id}>#{String(sub.id)}</li>
-              ))}
-            </ul>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setPauseAllOpen(false)}
-                disabled={pauseAllRunning}
-              >
-                Cancel
-              </button>
-              <button type="button" className="btn-primary" onClick={runPauseAll} disabled={pauseAllRunning}>
-                {pauseAllRunning ? "Pausing…" : "Pause all"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-2">
-          <label htmlFor="status-filter" className="text-sm font-medium text-muted">
-            Status:
-          </label>
-          <select
-            id="status-filter"
-            value={statusFilter}
-            onChange={(e) => updateParams({ status: e.target.value as StatusFilter })}
-            className="rounded border border-border bg-surface px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-brand"
-          >
-            {STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label htmlFor="sort-key" className="text-sm font-medium text-muted">
-            Sort by:
-          </label>
-          <select
-            id="sort-key"
-            value={sortKey}
-            onChange={(e) => updateParams({ sort: e.target.value as SortKey })}
-            className="rounded border border-border bg-surface px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-brand"
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {ordered.length === 0 ? (
-        <EmptyState
-          title={`No ${statusFilter} subscriptions`}
-          description="Try a different filter to see your other subscriptions."
-        />
-      ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
-          {ordered.map((sub) => (
-            <li key={sub.id}>
-              <Link href={`/subscriptions/${sub.id}`} className="block">
-                <SubscriptionCard sub={sub} onChanged={subs.reload} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-const HEALTH_STYLES: Record<HealthLevel, { label: string; className: string }> = {
-  good: { label: "Good", className: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
-  "at-risk": { label: "At Risk", className: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
-  critical: { label: "Critical", className: "bg-red-500/15 text-red-600 dark:text-red-400" },
-};
-
-function HealthBadge({ health }: { health: HealthLevel }) {
-  const { label, className } = HEALTH_STYLES[health];
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-sm text-muted">Subscription health</span>
-      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${className}`}>
-        {label}
-      </span>
-    </div>
-  );
-}
+/* … truncated 182 chars — edit only what you need near the top … */

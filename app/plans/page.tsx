@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { Suspense } from "react";
 import { usePlans } from "@/hooks/usePlans";
 import { PlanGrid, type SortBy, type SortOrder } from "@/components/plan/PlanGrid";
 import { PlanSkeletonGrid } from "@/components/plan/PlanSkeleton";
@@ -15,7 +15,7 @@ const SORT_OPTIONS: { value: SortBy; label: string }[] = [
   { value: "interval", label: "Interval" },
 ];
 
-export default function PlansPage() {
+function PlansPageContent() {
   const plans = usePlans();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -144,5 +144,13 @@ export default function PlansPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function PlansPage() {
+  return (
+    <Suspense fallback={<PlanSkeletonGrid />}>
+      <PlansPageContent />
+    </Suspense>
   );
 }

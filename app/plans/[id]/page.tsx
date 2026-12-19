@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePlan } from "@/hooks/usePlans";
 import { useToken } from "@/hooks/useToken";
 import { NotDeployedError } from "@/lib/contracts";
-import { approxDuration, describeInterval, formatLedgers, maxCharges, pluralize } from "@/lib/format";
+import { approxDuration, describeInterval, formatLedgers, maxCharges, pluralize, sanitizePlanName } from "@/lib/format";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Spinner } from "@/components/ui/Spinner";
 import { TokenAmount } from "@/components/ui/TokenAmount";
@@ -13,29 +13,35 @@ import { SubscribeForm } from "@/components/subscribe/SubscribeForm";
 import { useWallet } from "@/hooks/useWallet";
 import { explorerAccountUrl, explorerContractUrl } from "@/lib/stellar";
 
-export function sanitizePlanName(name: string): string {
-  return name.replace(/[<>]/g, "");
-}
-
 export default function PlanDetailPage({ params }: { params: { id: string } }) {
   const id = /^\d+$/.test(params.id) ? Number(params.id) : null;
   const plan = usePlan(id);
   const token = useToken(plan.data?.token ?? undefined);
-  const { network } = useWallet();
+  const { network, connected, switchNetwork } = useWallet();
 
   if (id === null) {
     return <ErrorState error={new Error(`"${params.id}" isn't a plan number.`)} title="Plan not found" />;
   }
   if (plan.error instanceof NotDeployedError) {
+    const networkLabel = network === "mainnet" ? "mainnet" : "testnet";
+    const targetNetwork = network === "mainnet" ? "testnet" : "mainnet";
     return (
       <div className="space-y-4">
         <Link href="/plans" className="text-sm text-muted hover:text-fg">← All plans</Link>
         <div className="card space-y-3 p-6">
-          <h1 className="text-2xl font-semibold text-fg">Not deployed on mainnet yet</h1>
+          <h1 className="text-2xl font-semibold text-fg">Not deployed on {networkLabel} yet</h1>
           <p className="text-sm text-muted">
-            This plan can&apos;t be loaded because the contracts aren&apos;t deployed on mainnet yet.
+            This plan can&apos;t be loaded because the contracts aren&apos;t deployed on {networkLabel} yet.
           </p>
-          <Link href="/plans" className="inline-block text-sm font-medium text-accent hover:underline">Browse plans on testnet →</Link>
+          <Link
+            href="/plans"
+            onClick={() => {
+              if (!connected) switchNetwork(targetNetwork);
+            }}
+            className="inline-block text-sm font-medium text-accent hover:underline"
+          >
+            Browse plans on {targetNetwork} →
+          </Link>
         </div>
       </div>
     );
