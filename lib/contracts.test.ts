@@ -20,8 +20,6 @@ import { SubStatus } from "@/types";
 import { ContractError } from "./contracts";
 import { planFixture, registryStatsFixture } from "@/test/mocks/fixtures";
 
-const mockGetEvents = vi.fn();
-const mockGetHealth = vi.fn();
 const mockGetEvents = jest.fn();
 const mockGetHealth = jest.fn();
 const mockReadContract = jest.fn();
