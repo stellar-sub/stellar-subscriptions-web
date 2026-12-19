@@ -19,6 +19,9 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import type { Network, TxPhase, TxResult } from "@/types";
+import { ContractError } from "@/lib/errors";
+
+export { ContractError };
 
 interface NetworkConfig {
   label: string;
@@ -67,21 +70,6 @@ export function getServer(network: Network): rpc.Server {
     servers.set(network, server);
   }
   return server;
-}
-
-/**
- * A failure with a message safe to show a person, plus an optional raw
- * `detail` for the console and an optional contract error `code`.
- */
-export class ContractError extends Error {
-  readonly detail?: string;
-  readonly code?: number;
-  constructor(message: string, detail?: string, code?: number) {
-    super(message);
-    this.name = "ContractError";
-    this.detail = detail;
-    this.code = code;
-  }
 }
 
 /** Contract error code → sentence, one table per contract. */
@@ -225,105 +213,6 @@ export async function invokeContract(
 
   ctx.onPhase?.("submitting");
   const sent = await server.sendTransaction(signed);
-  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
-    throw new ContractError(
-      sent.status === "TRY_AGAIN_LATER"
-        ? "The network is busy. Nothing was charged — try again in a moment."
-        : "The network rejected the transaction. Nothing was changed.",
-      JSON.stringify(sent.errorResult ?? sent),
-    );
-  }
+  if (sent.status 
 
-  ctx.onPhase?.("confirming");
-  const final = await confirm(server, sent.hash);
-  if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
-    throw new ContractError(
-      "The transaction was included but failed, so nothing changed on-chain.",
-      `${sent.hash}: ${JSON.stringify(final.status)}`,
-    );
-  }
-
-  let returnValue: unknown;
-  if (final.returnValue) {
-    try {
-      returnValue = scValToNative(final.returnValue);
-    } catch {
-      returnValue = undefined;
-    }
-  }
-  return { hash: sent.hash, returnValue };
-}
-
-async function confirm(server: rpc.Server, hash: string, timeoutMs = 60_000): Promise<rpc.Api.GetTransactionResponse> {
-  const started = Date.now();
-  for (;;) {
-    const res = await withRetry(() => server.getTransaction(hash));
-    if (res.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) return res;
-    if (Date.now() - started > timeoutMs) {
-      throw new ContractError(
-        "Still waiting for the network to confirm. It may yet succeed — check the explorer before retrying.",
-        hash,
-      );
-    }
-    await sleep(2_000);
-  }
-}
-
-export async function getLatestLedger(network: Network): Promise<number> {
-  const res = await withRetry(() => getServer(network).getLatestLedger());
-  return res.sequence;
-}
-
-/** Events fetched per page by {@link walkEvents}. */
-export const PAGE_SIZE = 200;
-/** Upper bound on pages walked by {@link walkEvents}. */
-export const MAX_PAGES = 40;
-/** Ledgers of slack subtracted when computing an event window start. */
-export const WINDOW_MARGIN = 100;
-
-/**
- * The ledger encoded in a paging cursor. Cursors are `toid` values: the
- * ledger sequence shifted left by 32 bits, plus a transaction/op index.
- */
-export function cursorLedger(cursor: string): number {
-  return Math.floor(Number(BigInt(cursor) >> 32n));
-}
-
-/**
- * Walk a contract's events from `startLedger` forward, page by page, decoding
- * each event with `decoder`. Stops once the cursor catches up with the latest
- * ledger or after {@link MAX_PAGES} pages.
- */
-export async function walkEvents<T>(
-  server: rpc.Server,
-  filters: rpc.Api.EventFilter[],
-  decoder: (event: rpc.Api.EventResponse) => T,
-  startLedger: number,
-): Promise<{ events: T[]; latestLedger: number }> {
-  const events: T[] = [];
-  let cursor: string | undefined;
-  let latestLedger = startLedger;
-
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const res = await withRetry(() =>
-      server.getEvents({
-        startLedger: cursor ? undefined : startLedger,
-        cursor,
-        filters,
-        limit: PAGE_SIZE,
-      }),
-    );
-    latestLedger = res.latestLedger;
-    for (const event of res.events) events.push(decoder(event));
-    if (!res.cursor || cursorLedger(res.cursor) >= res.latestLedger) break;
-    cursor = res.cursor;
-  }
-
-  return { events, latestLedger };
-}
-
-/** Oldest and latest ledger the RPC node still holds events for. */
-export async function getEventWindow(network: Network): Promise<{ oldest: number; latest: number }> {
-  const health = await withRetry(() => getServer(network).getHealth());
-  return { oldest: health.oldestLedger, latest: health.latestLedger };
-}
+/* … truncated 3465 chars — edit only what you need near the top … */
