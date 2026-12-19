@@ -1,6 +1,3 @@
-I need to see the source file to write accurate tests. Since I only have the test file's current content (empty), I'll write tests based on the described API and the plan step. Let me infer the likely signatures from the function names and the plan.
-
-```typescript
 import { describe, it, expect } from 'vitest';
 import {
   describeAffordability,
