@@ -10,7 +10,7 @@ import { useWallet } from '@/hooks/useWallet';
 import { useMerchantPlans } from '@/hooks/usePlans';
 import { useToken } from '@/hooks/useToken';
 import { useMerchantStats } from '@/hooks/useMerchantStats';
-import { getTokenBalance } from '@/lib/contracts';
+import { getTokenBalance, nativeTokenId } from '@/lib/contracts';
 import { MerchantChargedToday, MerchantRevenueChart } from '@/components/merchant/ChargedToday';
 
 const SHARE_FLAG_KEY = 'merchant:hasSharedPlanLink';
@@ -24,9 +24,9 @@ type ChecklistItem = {
 };
 
 export default function MerchantDashboardPage() {
-  const { address, connect, isConnecting } = useWallet();
-  const { plans, isLoading: plansLoading, error: plansError } = useMerchantPlans(address);
-  const { token } = useToken();
+  const { address, connect, connecting: isConnecting, network } = useWallet();
+  const { data: plans, loading: plansLoading, error: plansError } = useMerchantPlans(address);
+  const { data: token } = useToken(nativeTokenId(network));
   const {
     dueCount,
     activeCount,
@@ -49,12 +49,12 @@ export default function MerchantDashboardPage() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!address || !token) {
+    if (!address) {
       setBalance(null);
       return;
     }
     setBalanceLoading(true);
-    getTokenBalance(token, address)
+    getTokenBalance(network, nativeTokenId(network), address)
       .then((value) => {
         if (!cancelled) setBalance(value);
       })
@@ -67,9 +67,9 @@ export default function MerchantDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [address, token]);
+  }, [address, network]);
 
-  const hasPlans = plans.length > 0;
+  const hasPlans = (plans?.length ?? 0) > 0;
   const isFunded = balance !== null && balance > BigInt(0);
 
   const trend = useMemo(() => {
@@ -153,7 +153,8 @@ export default function MerchantDashboardPage() {
   const showChecklist = !hasPlans;
 
   return (
-    <RequireWallet>
+    <RequireWallet purpose="access the merchant dashboard">
+      {() => (
       <main className="mx-auto w-full max-w-4xl px-4 py-10">
         <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -316,7 +317,7 @@ export default function MerchantDashboardPage() {
 
           {!plansLoading && !plansError && hasPlans && (
             <ul className="space-y-3">
-              {plans.map((plan) => (
+              {(plans ?? []).map((plan) => (
                 <li
                   key={plan.id}
                   className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -348,6 +349,7 @@ export default function MerchantDashboardPage() {
           )}
         </section>
       </main>
+      )}
     </RequireWallet>
   );
 }

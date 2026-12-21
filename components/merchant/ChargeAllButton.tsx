@@ -46,9 +46,7 @@ export interface ChargeAllButtonProps {
 export function ChargeAllButton({ subscriptions, onCharged }: ChargeAllButtonProps) {
   const { network } = useWallet();
   const { sequence } = useLedger(network);
-  const { data: subscriptions } = useMerchantSubscriptions(null);
   const { run, error: txError } = useTx();
-  const { run } = useTx();
 
   const [state, setState] = useState<RunState>({ phase: 'idle' });
 
@@ -87,17 +85,13 @@ export function ChargeAllButton({ subscriptions, onCharged }: ChargeAllButtonPro
               results.push({ id: due[j].id, status: 'skipped', reason: 'Not attempted' });
             }
             setState({ phase: 'done', results });
+            onCharged?.();
             return;
           }
           results.push({ id: sub.id, status: 'skipped', reason });
           continue;
         }
         results.push({ id: sub.id, status: 'charged', txHash: (result as { hash?: string })?.hash });
-        if (result === null) {
-          results.push({ id: sub.id, status: 'skipped', reason: 'Charge failed' });
-        } else {
-          results.push({ id: sub.id, status: 'charged', txHash: (result as { hash?: string })?.hash });
-        }
       } catch (error) {
         if (isUserDeclined(error)) {
           results.push({ id: sub.id, status: 'skipped', reason: 'Signature declined' });
@@ -112,9 +106,8 @@ export function ChargeAllButton({ subscriptions, onCharged }: ChargeAllButtonPro
       }
     }
     setState({ phase: 'done', results });
-  }, [due, run, txError]);
     onCharged?.();
-  }, [due, run, onCharged]);
+  }, [due, run, txError, onCharged]);
 
   const handleClose = useCallback(() => setState({ phase: 'idle' }), []);
 
