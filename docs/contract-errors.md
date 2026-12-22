@@ -64,3 +64,15 @@ Errors returned by the registry contract.
 - The **user-facing sentence** is what the UI displays; the **raw name** is what appears in logs and contract return values.
 - If a user reports a sentence that does not appear in this document, the UI may be showing a generic fallback — check the raw error code in the transaction logs.
 - Codes are scoped per contract: code `1` in `SUBSCRIPTION_ERRORS` is not the same as code `1` in `PLAN_ERRORS`. Always identify which contract produced the error.
+## Subscription errors 27–31
+
+| Code | Contract name | Meaning |
+| --- | --- | --- |
+| 27 | BatchTooLarge | Reduce the subscription batch size. |
+| 28 | SubscriptionMerchantEnded | The merchant ended the subscription; charges stop. |
+| 29 | ListTooLarge | Reduce the requested list size. |
+| 30 | SubscriptionExpired | The subscription expired; no charge was made. |
+| 31 | InvalidExpiry | Review the supplied expiry. |
+
+The pre-existing tables above need a separate source-of-truth reconciliation;
+these entries follow the additional subscription codes identified in #401.

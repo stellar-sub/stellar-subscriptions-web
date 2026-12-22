@@ -1,24 +1,24 @@
 "use client";
 
-import { useTx } from "@/hooks/useTx";
-import { TxProgress } from "@/components/ui/TxProgress";
+import { useState } from "react";
 import { useWallet } from "@/hooks/useWallet";
 import { useAsync } from "@/hooks/useAsync";
 import { getSubscriptionAllowance, refreshAllowance } from "@/lib/contracts";
-import { shortAddress } from "@/lib/format";
-import { useToken } from "@/hooks/useToken";
-import type { Subscription } from "@/types";
+import { formatAmount } from "@/lib/format";
+import { SubStatus, type Subscription } from "@/types";
 
 export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
   const { address, network } = useWallet();
-  const tx = useTx();
-  const isRefreshing = tx.pending;
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Group subscriptions by token and calculate total needed
   const tokenNeeds = subs.reduce(
     (acc, sub) => {
+      if (sub.status !== SubStatus.Active && sub.status !== SubStatus.Paused) return acc;
+      const remaining = sub.totalCap > sub.totalCharged ? sub.totalCap - sub.totalCharged : 0n;
+      if (remaining === 0n) return acc;
       if (!acc[sub.token]) acc[sub.token] = 0n;
-      acc[sub.token] += sub.amountPerPeriod;
+      acc[sub.token] += remaining;
       return acc;
     },
     {} as Record<string, bigint>,
@@ -29,7 +29,12 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
       ? async () => {
           const result: Record<string, bigint> = {};
           for (const token of Object.keys(tokenNeeds)) {
-            result[token] = await getSubscriptionAllowance(network, token, address);
+            try {
+              const allowance = await getSubscriptionAllowance(network, token, address);
+              result[token] = allowance;
+            } catch {
+              result[token] = 0n;
+            }
           }
           return result;
         }
@@ -41,34 +46,30 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
     ([token, needed]) => (allowances.data?.[token] || 0n) < needed,
   );
 
-  if (allowances.error) {
-    return <div className="card space-y-2 p-4" role="alert">
-      <p>Unable to check token allowances. Their current amounts are unknown.</p>
-      <button type="button" onClick={allowances.reload} className="btn-secondary">Retry allowance check</button>
-    </div>;
-  }
-  if (allowances.loading || allowances.data === undefined) return null;
   if (insufficientTokens.length === 0) return null;
 
   const handleRefresh = async () => {
     if (!address) return;
-    for (const [token] of insufficientTokens) {
-      const result = await tx.run((ctx) => refreshAllowance(ctx, token));
-      if (result === null) return;
+    setIsRefreshing(true);
+    try {
+      for (const [token] of insufficientTokens) {
+        await refreshAllowance(network, token, address);
+      }
+      allowances.reload();
+    } finally {
+      setIsRefreshing(false);
     }
-    allowances.reload();
   };
 
   return (
     <div className="space-y-2 rounded border border-warn/30 bg-warn/10 p-4">
       <h3 className="font-medium text-warn">Token allowance expired or insufficient</h3>
       <p className="text-sm text-warn">
-        Your allowance is too low for {insufficientTokens.map(([token], index) => (
-          <span key={token}>{index > 0 ? ", " : ""}<TokenLabel token={token} /></span>
-        ))}.{" "}
+        {insufficientTokens.length === 1
+          ? `Your allowance for ${insufficientTokens[0][0]} is too low. `
+          : `Your allowances for ${insufficientTokens.map(([t]) => t).join(", ")} are too low. `}
         Charges may fail until you refresh it.
       </p>
-      <TxProgress phase={tx.phase} hash={tx.hash} error={tx.error} network={network} successText="Allowance refresh confirmed" />
       <button
         onClick={handleRefresh}
         disabled={isRefreshing}
@@ -78,9 +79,4 @@ export function AllowanceBanner({ subs }: { subs: Subscription[] }) {
       </button>
     </div>
   );
-}
-
-function TokenLabel({ token }: { token: string }) {
-  const { data } = useToken(token);
-  return <span title={token}>{data?.symbol || shortAddress(token)}</span>;
 }

@@ -9,19 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- preserve plan description and subscriber counts. (#400)
+- exclude ended subscriptions from allowance requirements. (#404)
 
 ### Fixed
 
-- preserve trial and expiry fields when decoding subscriptions. (#399)
+- use the selected network for charge explorer links. (#403)
 
 ### Fixed
 
-- recognize merchant-ended subscriptions in status displays. (#398)
+- record the plan and registry error reconciliation inventory. (#402)
 
 ### Fixed
 
-- start a shared ledger-based interval preset control. (#397)
+- add subscription error messages for codes 27 through 31. (#401)
 
 ## [0.1.0] - 2024-01-01
 
