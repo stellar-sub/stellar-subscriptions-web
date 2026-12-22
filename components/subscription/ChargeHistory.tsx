@@ -55,7 +55,10 @@ export function ChargeHistory({ subscriptionId, token }: { subscriptionId: numbe
         {subCharges.map((charge) => {
           const estimatedDate = new Date(charge.closedAt);
           return (
-            <div key={charge.txHash} className="flex items-center justify-between gap-3 border-b border-line/50 pb-3">
+            <div
+              key={`${charge.txHash}-${charge.subscriptionId}-${charge.ledger}`}
+              className="flex items-center justify-between gap-3 border-b border-line/50 pb-3"
+            >
               <div>
                 <p className="font-medium text-fg">
                   <TokenAmount token={token} value={charge.amount} />

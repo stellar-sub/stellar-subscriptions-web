@@ -28,9 +28,11 @@ Because values are baked in at build time, changing a variable in Vercel does no
 | `NEXT_PUBLIC_DEFAULT_NETWORK` | No | `testnet` (default) or `mainnet`. The network the app opens on before a wallet is connected. |
 | `NEXT_PUBLIC_TESTNET_RPC_URL` | No | Overrides the public Stellar RPC endpoint for Testnet. |
 | `NEXT_PUBLIC_MAINNET_RPC_URL` | No | Overrides the public Stellar RPC endpoint for Mainnet. |
-| `NEXT_PUBLIC_TESTNET_SUBSCRIPTION_CONTRACT` | No | Testnet subscription contract ID. Defaults to the deployment recorded in the contracts repository. |
+| `NEXT_PUBLIC_TESTNET_SUBSCRIPTION_CONTRACT` | No | Testnet subscription contract ID. Defaults to the deployment recorded in the contracts repository — currently the only Testnet deployment that exists, built from a commit that predates `trial_ledgers`/plan `description` (see below). |
 | `NEXT_PUBLIC_TESTNET_PLAN_CONTRACT` | No | Testnet plan contract ID. Same default behaviour as above. |
 | `NEXT_PUBLIC_TESTNET_REGISTRY_CONTRACT` | No | Testnet registry contract ID. Same default behaviour as above. |
+
+**Known drift (tracked as [#468](https://github.com/stellar-sub/stellar-subscriptions-web/issues/468)):** the current contracts repository source has moved ahead of the deployed Testnet contracts — `subscribe`/`subscribe_until` gained a `trial_ledgers: u32` parameter and `create_plan` gained `description: Option<String>`, neither of which the live deployment (commit `a746709`) has. `lib/contracts.ts`'s `subscribe` and `createPlan` calls intentionally still match that older deployment; `lib/contracts.interface.test.ts` pins this with two `it.fails()` assertions instead of letting it drift silently. A maintainer with Testnet deploy access needs to redeploy current HEAD (tracked in [stellar-subscriptions-contracts#495](https://github.com/stellar-sub/stellar-subscriptions-contracts/issues/495) and `DEPLOYMENTS.md`'s own pending section there) before the three contract ids above and these two client calls can be updated together.
 | `NEXT_PUBLIC_MAINNET_SUBSCRIPTION_CONTRACT` | No | Mainnet subscription contract ID. |
 | `NEXT_PUBLIC_MAINNET_PLAN_CONTRACT` | No | Mainnet plan contract ID. |
 | `NEXT_PUBLIC_MAINNET_REGISTRY_CONTRACT` | No | Mainnet registry contract ID. |
