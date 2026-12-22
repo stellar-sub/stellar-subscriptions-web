@@ -61,6 +61,7 @@ Main user flows: a merchant creates a plan and shares its link; a subscriber con
 - [Token support](docs/token-support.md) — SEP-41 tokens and how plans are funded
 - [Deployment](docs/deployment.md) — environment variables and deploying to Mainnet
 - [Dependency audit](docs/dependency-audit.md) — third-party dependency review
+- [TypeScript bindings migration](docs/typescript-bindings-migration.md) — proposal to replace the hand-written decoders in `lib/contracts.ts` with generated bindings
 - [Contributing](CONTRIBUTING.md) — setup, checks and the rules the UI must never break
 - [Security](SECURITY.md) — vulnerability disclosure policy
 
