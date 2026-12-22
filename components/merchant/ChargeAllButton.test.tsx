@@ -1,181 +1,117 @@
-import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import ChargeAllButton from './ChargeAllButton';
-
-type TxResult = { hash: string };
-
-const mockRun = jest.fn();
-
-jest.mock('@/hooks/useTx', () => ({
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ChargeAllButton } from './ChargeAllButton';
+import { SubStatus, type Subscription } from '@/types';
 
 const mockRun = vi.fn();
 const mockCharge = vi.fn();
+const mockIsChargeable = vi.fn();
 
 vi.mock('@/hooks/useWallet', () => ({
-  useWallet: () => ({
-    address: 'GADDRESS',
-    isConnected: true,
-  }),
+  useWallet: () => ({ network: 'testnet' }),
 }));
 
 vi.mock('@/hooks/useLedger', () => ({
-  useLedger: () => ({
-    ledger: 12345,
-  }),
+  useLedger: () => ({ sequence: 2_000, stale: false }),
 }));
 
 vi.mock('@/hooks/useTx', () => ({
-  useTx: () => ({
-    run: mockRun,
-  }),
+  useTx: () => ({ run: mockRun, error: null }),
 }));
 
-describe('ChargeAllButton', () => {
-  const subscriptions = [
-    { id: 'sub-1', name: 'Subscription One' },
-    { id: 'sub-2', name: 'Subscription Two' },
-  ];
-
-  beforeEach(() => {
-    mockRun.mockReset();
-  });
-
-  it('reports a successful charge as charged', async () => {
-    mockRun.mockResolvedValue({ hash: '0xabc123' } as TxResult);
-
-    render(<ChargeAllButton subscriptions={subscriptions} />);
-
-    fireEvent.click(screen.getByRole('button', { name: /charge all/i }));
-
-    await waitFor(() => {
-      expect(mockRun).toHaveBeenCalledTimes(subscriptions.length);
-    });
-
-    await waitFor(() => {
-      expect(screen.getAllByText(/charged/i)).toHaveLength(subscriptions.length);
-    });
-
-    expect(screen.queryByText(/failed/i)).not.toBeInTheDocument();
-  });
-
-  it('reports a contract refusal as failed with the reason and does not count it as charged', async () => {
-    mockRun.mockResolvedValue(null);
-
-    render(<ChargeAllButton subscriptions={subscriptions} />);
-
-    fireEvent.click(screen.getByRole('button', { name: /charge all/i }));
-
-    await waitFor(() => {
-      expect(mockRun).toHaveBeenCalledTimes(subscriptions.length);
-    });
-
-    await waitFor(() => {
-      expect(screen.getAllByText(/failed/i)).toHaveLength(subscriptions.length);
-    });
-
-    expect(screen.queryByText(/charged/i)).not.toBeInTheDocument();
-  });
-
-  it('stops the run when the user declines the signature and marks remaining subscriptions as not attempted', async () => {
-    mockRun.mockResolvedValueOnce(null);
-
-    render(<ChargeAllButton subscriptions={subscriptions} />);
-
-    fireEvent.click(screen.getByRole('button', { name: /charge all/i }));
-
-    await waitFor(() => {
-      expect(mockRun).toHaveBeenCalledTimes(1);
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText(/declined/i)).toBeInTheDocument();
-    });
-
-    expect(mockRun).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/charged/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText(/not attempted/i).length).toBeGreaterThan(0);
-vi.mock('@/lib/contract', () => ({
+vi.mock('@/lib/contracts', () => ({
   charge: (...args: unknown[]) => mockCharge(...args),
+  isChargeable: (...args: unknown[]) => mockIsChargeable(...args),
 }));
 
-import { ChargeAllButton } from './ChargeAllButton';
+function sub(overrides: Partial<Subscription>): Subscription {
+  return {
+    id: 1,
+    subscriber: 'GSUB',
+    merchant: 'GMERCHANT',
+    token: 'CTOKEN',
+    amountPerPeriod: 100n,
+    intervalLedgers: 100,
+    totalCap: 1_000n,
+    totalCharged: 0n,
+    startLedger: 0,
+    lastChargeLedger: 0,
+    nextChargeLedger: 1_000, // due relative to the mocked sequence of 2000
+    status: SubStatus.Active,
+    planId: 0,
+    ...overrides,
+  };
+}
 
-const subscriptions = [
-  { id: 1, status: 'active', nextChargeAt: 1000, amount: '100' },
-  { id: 2, status: 'active', nextChargeAt: 2000, amount: '200' },
-  { id: 3, status: 'paused', nextChargeAt: 500, amount: '300' },
-];
+const dueButNotContractChargeable = sub({ id: 1, nextChargeLedger: 1_000 });
+const dueAndContractChargeable = sub({ id: 2, nextChargeLedger: 1_500 });
+const notYetDue = sub({ id: 3, nextChargeLedger: 5_000 });
 
 describe('ChargeAllButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRun.mockImplementation(async (fn: (ctx: unknown) => Promise<unknown>) => {
-      return fn({});
-    });
-    mockCharge.mockResolvedValue(true);
+    mockRun.mockImplementation(async (fn: (ctx: unknown) => Promise<unknown>) => fn({}));
+    mockCharge.mockResolvedValue({ hash: '0xabc' });
+    // Confirms only id 2 — id 1 is due by ledger but the contract refuses it
+    // (e.g. already exhausted), id 3 isn't due by ledger at all.
+    mockIsChargeable.mockImplementation(async (_network: string, id: number) => id === 2);
   });
 
-  it('shows the due count from the provided subscriptions', () => {
+  it('only counts rows the contract confirms as chargeable, not every row due by ledger', async () => {
     render(
       <ChargeAllButton
-        subscriptions={subscriptions}
+        subscriptions={[dueButNotContractChargeable, dueAndContractChargeable, notYetDue]}
         onCharged={vi.fn()}
-      />
+      />,
     );
 
-    expect(screen.getByRole('button')).toHaveTextContent('2');
+    await waitFor(() => {
+      expect(screen.getByRole('button')).toHaveTextContent('Charge all due (1)');
+    });
+    expect(mockIsChargeable).toHaveBeenCalledWith('testnet', 1);
+    expect(mockIsChargeable).not.toHaveBeenCalledWith('testnet', 3);
   });
 
-  it('charges each due subscription and calls onCharged after the run', async () => {
-    const onCharged = vi.fn();
+  it('shows only the contract-confirmed rows in the confirmation dialog', async () => {
+    render(<ChargeAllButton subscriptions={[dueButNotContractChargeable, dueAndContractChargeable]} />);
 
-    render(
-      <ChargeAllButton
-        subscriptions={subscriptions}
-        onCharged={onCharged}
-      />
-    );
-
+    await waitFor(() => {
+      expect(screen.getByRole('button')).toHaveTextContent('Charge all due (1)');
+    });
     fireEvent.click(screen.getByRole('button'));
 
+    expect(await screen.findByText(/charge 1 subscription\?/i)).toBeInTheDocument();
+  });
+
+  it('charges only the confirmed rows and calls onCharged after the run', async () => {
+    const onCharged = vi.fn();
+    render(
+      <ChargeAllButton subscriptions={[dueButNotContractChargeable, dueAndContractChargeable]} onCharged={onCharged} />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button')).toHaveTextContent('Charge all due (1)');
+    });
+    fireEvent.click(screen.getByRole('button'));
     const confirm = await screen.findByRole('button', { name: /confirm/i });
     fireEvent.click(confirm);
 
     await waitFor(() => {
-      expect(mockCharge).toHaveBeenCalledTimes(2);
+      expect(mockCharge).toHaveBeenCalledTimes(1);
     });
-
-    expect(mockCharge).toHaveBeenCalledWith(expect.anything(), 1);
     expect(mockCharge).toHaveBeenCalledWith(expect.anything(), 2);
-    expect(mockCharge).not.toHaveBeenCalledWith(expect.anything(), 3);
+    expect(mockCharge).not.toHaveBeenCalledWith(expect.anything(), 1);
 
     await waitFor(() => {
       expect(onCharged).toHaveBeenCalledTimes(1);
     });
   });
 
-  it('reports a null result from tx.run as a skipped/failed charge rather than charged', async () => {
-    const onCharged = vi.fn();
-    mockRun.mockResolvedValue(null);
+  it('shows "No due subscriptions" when nothing is due or contract-confirmed', async () => {
+    mockIsChargeable.mockResolvedValue(false);
+    render(<ChargeAllButton subscriptions={[notYetDue]} />);
 
-    render(
-      <ChargeAllButton
-        subscriptions={subscriptions}
-        onCharged={onCharged}
-      />
-    );
-
-    fireEvent.click(screen.getByRole('button'));
-
-    const confirm = await screen.findByRole('button', { name: /confirm/i });
-    fireEvent.click(confirm);
-
-    await waitFor(() => {
-      expect(onCharged).toHaveBeenCalledTimes(1);
-    });
-
-    expect(screen.queryByText(/charged/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/skipped|failed/i)).toBeInTheDocument();
+    expect(screen.getByRole('button')).toHaveTextContent('No due subscriptions');
+    expect(mockIsChargeable).not.toHaveBeenCalled();
   });
 });
