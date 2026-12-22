@@ -1,16 +1,16 @@
 'use client';
 
 import { useCallback } from 'react';
-import RequireWallet from '@/components/wallet/RequireWallet';
-import ErrorState from '@/components/ui/ErrorState';
-import EmptyState from '@/components/ui/EmptyState';
-import SubscriberTable from '@/components/merchant/SubscriberTable';
-import ChargeAllButton from '@/components/merchant/ChargeAllButton';
+import { RequireWallet } from '@/components/wallet/RequireWallet';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SubscriberTable } from '@/components/merchant/SubscriberTable';
+import { ChargeAllButton } from '@/components/merchant/ChargeAllButton';
 import { useMerchantSubscriptions } from '@/hooks/useSubscriptions';
 
 function MerchantSubscriptionsContent({ address }: { address: string }) {
   const {
-    subscriptions,
+    data: subscriptions,
     loading,
     loadingMore,
     hasMore,
@@ -35,7 +35,7 @@ function MerchantSubscriptionsContent({ address }: { address: string }) {
     return (
       <ErrorState
         title="Could not load subscribers"
-        message={error}
+        error={error}
         onRetry={handleReload}
       />
     );
@@ -60,7 +60,7 @@ function MerchantSubscriptionsContent({ address }: { address: string }) {
         Charges are limited to the cap and schedule each subscriber authorized. You cannot charge
         more than the cap or off schedule.
       </p>
-      <SubscriberTable subscriptions={subscriptions} onChanged={handleReload} />
+      <SubscriberTable subscribers={subscriptions} />
       {hasMore && (
         <div className="flex justify-center">
           <button
@@ -80,7 +80,7 @@ function MerchantSubscriptionsContent({ address }: { address: string }) {
 export default function MerchantSubscriptionsPage() {
   return (
     <RequireWallet purpose="see your subscribers and charge them">
-      {({ address }) => <MerchantSubscriptionsContent address={address} />}
+      {(address) => <MerchantSubscriptionsContent address={address} />}
     </RequireWallet>
   );
 }
