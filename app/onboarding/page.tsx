@@ -28,7 +28,7 @@ export default function OnboardingPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-2xl space-y-8 px-4 py-8">
+    <div className="mx-auto max-w-2xl space-y-8 px-4 py-8">
       <div className="space-y-4">
         <h1 className="text-4xl font-bold">What is a Wallet?</h1>
         <p className="text-lg text-muted">
@@ -90,6 +90,6 @@ export default function OnboardingPage() {
           Back
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

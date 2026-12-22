@@ -2,15 +2,16 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import RequireWallet from '@/components/wallet/RequireWallet';
-import CreatePlanForm from '@/components/plan/CreatePlanForm';
+import { RequireWallet } from '@/components/wallet/RequireWallet';
+import { CreatePlanForm } from '@/components/plan/CreatePlanForm';
 
 export default function NewPlanPage() {
   const [createdPlanId, setCreatedPlanId] = useState<string | null>(null);
 
   return (
     <RequireWallet purpose="create a plan">
-      <main className="mx-auto max-w-2xl px-4 py-8">
+      {() => (
+      <div className="mx-auto max-w-2xl px-4 py-8">
         <div className="mb-6">
           <Link
             href="/merchant"
@@ -53,7 +54,8 @@ export default function NewPlanPage() {
         ) : (
           <CreatePlanForm onCreated={(planId: string) => setCreatedPlanId(planId)} />
         )}
-      </main>
+      </div>
+      )}
     </RequireWallet>
   );
 }
