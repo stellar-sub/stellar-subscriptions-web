@@ -1,15 +1,22 @@
 /**
- * Receipt generation for charge events (#36)
- * Provides utilities to create printable receipts for subscription charges
+ * Receipt generation for charge events (#36, #515).
+ *
+ * Built from the shared `ChargeEvent`/`Subscription`/`TokenInfo` types
+ * (`types/index.ts`) rather than a separate, narrower shape, so a receipt
+ * always reflects the real event: which subscription was charged, on
+ * which network, and the amount formatted with the token's own decimals
+ * and symbol instead of a raw unit count and a bare contract id.
  */
 
-export interface ChargeEvent {
-  id: string;
-  amount: string;
-  token: string;
-  merchant: string;
-  date: Date;
-  hash: string;
+import { formatAmount } from "./format";
+import { explorerTxUrl } from "./stellar";
+import type { ChargeEvent, Network, Subscription, TokenInfo } from "@/types";
+
+export interface ReceiptData {
+  event: ChargeEvent;
+  subscription: Pick<Subscription, "id">;
+  token: TokenInfo;
+  network: Network;
 }
 
 /**
@@ -24,21 +31,21 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/**
- * Generate a plain-text receipt for a charge event
- * Suitable for printing or downloading
- */
-export function generateReceiptText(charge: ChargeEvent): string {
-  const formattedDate = charge.date.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+function formatDateParts(date: Date): { date: string; time: string } {
+  return {
+    date: date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }),
+    time: date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+  };
+}
 
-  const formattedTime = charge.date.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+/**
+ * Generate a plain-text receipt for a charge event.
+ * Suitable for printing or downloading.
+ */
+export function generateReceiptText({ event, subscription, token, network }: ReceiptData): string {
+  const { date: formattedDate, time: formattedTime } = formatDateParts(event.closedAt);
+  const amount = formatAmount(event.amount, token.decimals);
+  const explorerUrl = explorerTxUrl(network, event.txHash);
 
   return `
 ═══════════════════════════════════════════════════════════════
@@ -46,41 +53,39 @@ export function generateReceiptText(charge: ChargeEvent): string {
 ═══════════════════════════════════════════════════════════════
 
 Date:                      ${formattedDate} at ${formattedTime}
-Amount:                    ${charge.amount} ${charge.token}
-Merchant:                  ${charge.merchant}
-Transaction Hash:          ${charge.hash}
+Amount:                    ${amount} ${token.symbol}
+Subscription:              #${subscription.id}
+Merchant:                  ${event.merchant}
+Network:                   ${network}
+Transaction Hash:          ${event.txHash}
 
 ───────────────────────────────────────────────────────────────
 
 This receipt confirms that the charge has been processed on the
 Stellar blockchain. Keep this for your records.
 
-Transaction details can be verified on the Stellar Explorer using
-the transaction hash above.
+View this transaction on Stellar Explorer:
+${explorerUrl}
 
 ═══════════════════════════════════════════════════════════════
 `.trim();
 }
 
 /**
- * Generate HTML for a printable receipt
+ * Generate HTML for a printable receipt.
  */
-export function generateReceiptHTML(charge: ChargeEvent): string {
-  const formattedDate = charge.date.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+export function generateReceiptHTML({ event, subscription, token, network }: ReceiptData): string {
+  const { date: formattedDate, time: formattedTime } = formatDateParts(event.closedAt);
+  const amount = formatAmount(event.amount, token.decimals);
+  const explorerUrl = explorerTxUrl(network, event.txHash);
 
-  const formattedTime = charge.date.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  const safeAmount = escapeHtml(charge.amount);
-  const safeToken = escapeHtml(charge.token);
-  const safeMerchant = escapeHtml(charge.merchant);
-  const safeHash = escapeHtml(charge.hash);
+  const safeAmount = escapeHtml(amount);
+  const safeSymbol = escapeHtml(token.symbol);
+  const safeSubscriptionId = escapeHtml(String(subscription.id));
+  const safeMerchant = escapeHtml(event.merchant);
+  const safeNetwork = escapeHtml(network);
+  const safeHash = escapeHtml(event.txHash);
+  const safeExplorerUrl = escapeHtml(explorerUrl);
   const safeDate = escapeHtml(formattedDate);
   const safeTime = escapeHtml(formattedTime);
 
@@ -89,7 +94,7 @@ export function generateReceiptHTML(charge: ChargeEvent): string {
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Receipt - ${safeAmount} ${safeToken}</title>
+  <title>Receipt - ${safeAmount} ${safeSymbol}</title>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -147,11 +152,19 @@ export function generateReceiptHTML(charge: ChargeEvent): string {
     </div>
     <div class="row">
       <span class="label">Amount</span>
-      <span class="value"><strong>${safeAmount} ${safeToken}</strong></span>
+      <span class="value"><strong>${safeAmount} ${safeSymbol}</strong></span>
+    </div>
+    <div class="row">
+      <span class="label">Subscription</span>
+      <span class="value">#${safeSubscriptionId}</span>
     </div>
     <div class="row">
       <span class="label">Merchant</span>
       <span class="value">${safeMerchant}</span>
+    </div>
+    <div class="row">
+      <span class="label">Network</span>
+      <span class="value">${safeNetwork}</span>
     </div>
     <div class="divider"></div>
     <div class="row">
@@ -160,7 +173,7 @@ export function generateReceiptHTML(charge: ChargeEvent): string {
     </div>
     <div class="footer">
       <p>This receipt confirms that the charge has been processed on the Stellar blockchain.</p>
-      <p>Keep this for your records. Transaction details can be verified on the Stellar Explorer.</p>
+      <p>Keep this for your records. <a href="${safeExplorerUrl}">View on Stellar Explorer</a>.</p>
     </div>
   </div>
 </body>
