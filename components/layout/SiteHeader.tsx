@@ -95,12 +95,25 @@ export function SiteHeader() {
           <span className="hidden sm:inline">Stellar Subscriptions</span>
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        {/*
+          The mobile nav below duplicates these same links (and the
+          NetworkSelector) for the narrow-viewport dropdown. Tailwind's
+          `hidden`/`md:flex` keep each one visible at only one breakpoint in
+          a real browser, but that's a CSS-only guarantee — a11y tooling
+          that doesn't evaluate media queries (and some assistive tech) can
+          still see both copies. The mobile dropdown only opens at a
+          viewport narrow enough that this desktop copy is already
+          CSS-hidden, so it's safe to also mark it aria-hidden whenever the
+          dropdown is open, removing the duplicate from the accessibility
+          tree without affecting real desktop use (where `open` can't be
+          set — the toggle button itself is `md:hidden`).
+        */}
+        <nav aria-label="Main" aria-hidden={open || undefined} className="hidden items-center gap-1 md:flex">
           {allLinks}
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <div className="hidden sm:block">
+          <div className="hidden sm:block" aria-hidden={open || undefined}>
             <NetworkSelector />
           </div>
           <ConnectButton />
@@ -120,7 +133,7 @@ export function SiteHeader() {
       {open && (
         <nav
           id="mobile-nav"
-          aria-label="Main"
+          aria-label="Mobile"
           className="flex flex-col gap-1 border-t border-line px-4 py-3 md:hidden"
         >
           {allLinks}

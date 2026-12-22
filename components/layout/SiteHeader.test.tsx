@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SiteHeader } from "./SiteHeader";
 import { WalletContext, type WalletState } from "@/hooks/useWallet";
@@ -106,6 +106,32 @@ describe("SiteHeader", () => {
     expect(screen.getAllByRole("link", { name: /plans/i })[0]).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /my subscriptions/i })[0]).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /merchant/i })[0]).toBeInTheDocument();
+  });
+
+  // ── landmark duplication (#472) ───────────────────────────────────────────
+
+  it("gives the desktop and mobile navs distinct accessible names", () => {
+    renderHeader();
+    fireEvent.click(screen.getByRole("button", { name: /menu/i }));
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Mobile" })).toBeInTheDocument();
+  });
+
+  it("hides the desktop nav and its NetworkSelector from the accessibility tree while the mobile menu is open", () => {
+    renderHeader();
+    fireEvent.click(screen.getByRole("button", { name: /menu/i }));
+
+    const desktopNav = screen.getByRole("navigation", { name: "Main", hidden: true });
+    expect(desktopNav).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
+
+    // Only the mobile copy of the network selector should remain accessible;
+    // the desktop one is in the DOM (hidden: true finds it) but aria-hidden.
+    expect(screen.getAllByRole("combobox", { name: /network/i })).toHaveLength(1);
+    const allSelectors = screen.getAllByRole("combobox", { name: /network/i, hidden: true });
+    expect(allSelectors).toHaveLength(2);
+    const hiddenOne = allSelectors.find((el) => el.closest("[aria-hidden='true']"));
+    expect(hiddenOne).toBeDefined();
   });
 
   // ── no badge when nothing is due ──────────────────────────────────────────
