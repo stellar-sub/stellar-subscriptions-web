@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 const FREIGHTER_URL = "https://freighter.app";
 const CHROME_STORE_URL =
@@ -18,13 +19,16 @@ export function getFreighterInstallUrl(userAgent: string): string {
 }
 
 export default function OnboardingPage() {
-  const installUrl =
-    typeof navigator !== "undefined"
-      ? getFreighterInstallUrl(navigator.userAgent)
-      : FREIGHTER_URL;
+  // The server cannot know the user agent, so render the same default on both
+  // sides and refine it after hydration. Reading `navigator` during render
+  // produced different HTML and a hydration mismatch (#475).
+  const [installUrl, setInstallUrl] = useState(FREIGHTER_URL);
+  useEffect(() => {
+    setInstallUrl(getFreighterInstallUrl(navigator.userAgent));
+  }, []);
 
   return (
-    <main className="mx-auto max-w-2xl space-y-8 px-4 py-8">
+    <div className="mx-auto max-w-2xl space-y-8 px-4 py-8">
       <div className="space-y-4">
         <h1 className="text-4xl font-bold">What is a Wallet?</h1>
         <p className="text-lg text-muted">
@@ -86,6 +90,6 @@ export default function OnboardingPage() {
           Back
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

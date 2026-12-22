@@ -50,9 +50,10 @@ vi.mock("@/hooks/useSubscriptions", () => ({
 }));
 
 // Mock the tx runner so we can drive pauseSubscription results per test.
-type TxRunResult = { ok: true; hash: string } | { ok: false; error: string };
-let txRunImpl: (fn: unknown, args: unknown[]) => Promise<TxRunResult>;
-const txRun = vi.fn((fn: unknown, args: unknown[]) => txRunImpl(fn, args));
+type TxRunResult = { ok: true; hash: string } | { ok: false; error: string } | null;
+const fakeCtx = { kind: "write-context" };
+let txRunImpl: (fn: (ctx: unknown) => unknown) => Promise<TxRunResult>;
+const txRun = vi.fn((fn: (ctx: unknown) => unknown) => txRunImpl(fn));
 
 vi.mock("@/hooks/useTx", () => ({
   useTx: () => ({
@@ -64,9 +65,9 @@ vi.mock("@/hooks/useTx", () => ({
 }));
 
 // pauseSubscription is called through useTx.run; stub it so we can identify it.
-const pauseSubscription = vi.fn((id: number) => ({ kind: "pauseSubscription", id }));
-vi.mock("@/lib/contract", () => ({
-  pauseSubscription: (id: number) => pauseSubscription(id),
+const pauseSubscription = vi.fn((_ctx: unknown, id: number) => ({ kind: "pauseSubscription", id }));
+vi.mock("@/lib/contracts", () => ({
+  pauseSubscription: (ctx: unknown, id: number) => pauseSubscription(ctx, id),
 }));
 
 // The page's job here is the title and the empty state; keep its children inert.
@@ -124,7 +125,10 @@ describe("/subscriptions page", () => {
     lastPush = undefined;
     txRun.mockClear();
     pauseSubscription.mockClear();
-    txRunImpl = async () => ({ ok: true, hash: "HASH" });
+    txRunImpl = async (fn) => {
+      fn(fakeCtx);
+      return { ok: true, hash: "HASH" };
+    };
   });
 
   describe("document title", () => {
@@ -352,9 +356,9 @@ describe("/subscriptions page", () => {
       await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
       await waitFor(() => expect(txRun).toHaveBeenCalledTimes(2));
-      expect(pauseSubscription).toHaveBeenCalledWith(1);
-      expect(pauseSubscription).toHaveBeenCalledWith(2);
-      expect(pauseSubscription).not.toHaveBeenCalledWith(3);
+      expect(pauseSubscription).toHaveBeenCalledWith(fakeCtx, 1);
+      expect(pauseSubscription).toHaveBeenCalledWith(fakeCtx, 2);
+      expect(pauseSubscription).not.toHaveBeenCalledWith(fakeCtx, 3);
 
       await waitFor(() => {
         expect(screen.getByText(/Subscription #1.*paused/i)).toBeInTheDocument();
@@ -363,11 +367,9 @@ describe("/subscriptions page", () => {
     });
 
     it("shows a failure result for subscriptions that fail to pause", async () => {
-      txRunImpl = async (_fn, args) => {
-        const id = (args[0] as { id: number }).id;
-        return id === 2
-          ? { ok: false, error: "boom" }
-          : { ok: true, hash: "HASH" };
+      txRunImpl = async (fn) => {
+        const result = fn(fakeCtx) as { id: number };
+        return result.id === 2 ? null : { ok: true, hash: "HASH" };
       };
       subsState = loaded([sub(1, SubStatus.Active), sub(2, SubStatus.Active)]);
       render(<MySubscriptionsPage />);

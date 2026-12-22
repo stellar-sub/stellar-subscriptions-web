@@ -9,6 +9,7 @@ export enum SubStatus {
   Paused = 1,
   Cancelled = 2,
   Exhausted = 3,
+  MerchantEnded = 4,
 }
 
 /** A subscriber's bounded, revocable authorization, as stored on-chain. */
@@ -73,7 +74,16 @@ export interface ChargeEvent {
   txHash: string;
 }
 
-export type TxPhase = "idle" | "checking" | "building" | "signing" | "submitting" | "confirming" | "success" | "error";
+export type TxPhase =
+  | "idle"
+  | "checking"
+  | "building"
+  | "signing"
+  | "submitting"
+  | "confirming"
+  | "success"
+  | "error"
+  | "timeout";
 
 export interface TxResult {
   hash: string;

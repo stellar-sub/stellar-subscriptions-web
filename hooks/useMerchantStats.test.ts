@@ -1,154 +1,148 @@
-import { renderHook } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useMerchantStats } from './useMerchantStats';
-import { useMerchantSubscriptions } from './useMerchantSubscriptions';
+import { renderHook } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useMerchantStats } from "./useMerchantStats";
+import { useMerchantSubscriptions } from "./useSubscriptions";
+import { useAsync } from "./useAsync";
+import { useWallet } from "./useWallet";
+import { useLedger } from "./useLedger";
+import { SubStatus, type ChargeEvent, type Subscription } from "@/types";
 
-vi.mock('./useMerchantSubscriptions', () => ({
-  useMerchantSubscriptions: vi.fn(),
-}));
+vi.mock("./useSubscriptions", () => ({ useMerchantSubscriptions: vi.fn() }));
+vi.mock("./useAsync", () => ({ useAsync: vi.fn() }));
+vi.mock("./useWallet", () => ({ useWallet: vi.fn() }));
+vi.mock("./useLedger", () => ({ useLedger: vi.fn() }));
 
 const mockUseMerchantSubscriptions = vi.mocked(useMerchantSubscriptions);
+const mockUseAsync = vi.mocked(useAsync);
+const mockUseWallet = vi.mocked(useWallet);
+const mockUseLedger = vi.mocked(useLedger);
 
-interface MockSubscription {
-  id: string;
-  token: string;
-  status: 'active' | 'cancelled' | 'past_due';
-  nextDueAt?: string;
-  amount?: number;
-}
-
-interface MockChargeEvent {
-  id: string;
-  token: string;
-  amount: number;
-  createdAt: string;
-}
-
-function setupSubscriptions(
-  overrides: Partial<ReturnType<typeof useMerchantSubscriptions>> = {},
-) {
-  mockUseMerchantSubscriptions.mockReturnValue({
-    subscriptions: [],
-    loading: false,
-    error: null,
+function sub(overrides: Partial<Subscription> = {}): Subscription {
+  return {
+    id: 1,
+    subscriber: "GSUB",
+    merchant: "GMERCHANT",
+    token: "TOKEN_A",
+    amountPerPeriod: 100n,
+    intervalLedgers: 100,
+    totalCap: 1_000n,
+    totalCharged: 0n,
+    startLedger: 0,
+    lastChargeLedger: 0,
+    nextChargeLedger: 500,
+    status: SubStatus.Active,
+    planId: 0,
     ...overrides,
-  } as ReturnType<typeof useMerchantSubscriptions>);
+  };
 }
 
-describe('useMerchantStats', () => {
+function event(overrides: Partial<ChargeEvent> = {}): ChargeEvent {
+  return {
+    subscriptionId: 1,
+    merchant: "GMERCHANT",
+    amount: 10n,
+    totalCharged: 10n,
+    exhausted: false,
+    ledger: 100,
+    closedAt: new Date(),
+    txHash: "hash",
+    ...overrides,
+  };
+}
+
+function mockSubs(data: Subscription[] | undefined, extra: Partial<ReturnType<typeof useMerchantSubscriptions>> = {}) {
+  mockUseMerchantSubscriptions.mockReturnValue({
+    data,
+    error: null,
+    loading: false,
+    reload: vi.fn(),
+    refetch: vi.fn(),
+    hasMore: false,
+    loadingMore: false,
+    loadMore: vi.fn(),
+    ...extra,
+  } as unknown as ReturnType<typeof useMerchantSubscriptions>);
+}
+
+function mockEvents(events: ChargeEvent[], extra: Partial<ReturnType<typeof useAsync>> = {}) {
+  mockUseAsync.mockReturnValue({
+    data: { events, hasMore: false },
+    error: null,
+    loading: false,
+    reload: vi.fn(),
+    refetch: vi.fn(),
+    ...extra,
+  } as unknown as ReturnType<typeof useAsync>);
+}
+
+describe("useMerchantStats", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockUseWallet.mockReturnValue({ network: "testnet" } as ReturnType<typeof useWallet>);
+    mockUseLedger.mockReturnValue({ sequence: 1_000, stale: false } as unknown as ReturnType<typeof useLedger>);
   });
 
-  it('computes due count, active count, and per-token revenue from normal data', () => {
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thisMonth = new Date(
-      startOfMonth.getTime() + 24 * 60 * 60 * 1000,
-    ).toISOString();
-    const lastMonth = new Date(
-      startOfMonth.getTime() - 24 * 60 * 60 * 1000,
-    ).toISOString();
-    const dueSoon = new Date(
-      now.getTime() + 3 * 24 * 60 * 60 * 1000,
-    ).toISOString();
-    const dueLater = new Date(
-      now.getTime() + 60 * 24 * 60 * 60 * 1000,
-    ).toISOString();
+  it("counts a never-charged subscription as due once its next-charge ledger has passed", () => {
+    mockSubs([sub({ lastChargeLedger: 0, nextChargeLedger: 500 })]);
+    mockEvents([]);
 
-    const subscriptions: MockSubscription[] = [
-      {
-        id: 'sub_1',
-        token: 'USDC',
-        status: 'active',
-        nextDueAt: dueSoon,
-        amount: 100,
-      },
-      {
-        id: 'sub_2',
-        token: 'USDC',
-        status: 'active',
-        nextDueAt: dueLater,
-        amount: 50,
-      },
-      {
-        id: 'sub_3',
-        token: 'XLM',
-        status: 'active',
-        nextDueAt: dueSoon,
-        amount: 200,
-      },
-      {
-        id: 'sub_4',
-        token: 'USDC',
-        status: 'cancelled',
-        nextDueAt: dueSoon,
-        amount: 999,
-      },
-    ];
-
-    const chargeEvents: MockChargeEvent[] = [
-      { id: 'ch_1', token: 'USDC', amount: 100, createdAt: thisMonth },
-      { id: 'ch_2', token: 'USDC', amount: 25, createdAt: thisMonth },
-      { id: 'ch_3', token: 'XLM', amount: 200, createdAt: thisMonth },
-      { id: 'ch_4', token: 'USDC', amount: 500, createdAt: lastMonth },
-    ];
-
-    setupSubscriptions({ subscriptions: subscriptions as never });
-
-    const { result } = renderHook(() =>
-      useMerchantStats({ chargeEvents: chargeEvents as never }),
-    );
-
-    expect(result.current.dueCount).toBe(2);
-    expect(result.current.activeCount).toBe(3);
-    expect(result.current.revenueThisMonth).toEqual({
-      USDC: 125,
-      XLM: 200,
-    });
-    expect(result.current.loading).toBe(false);
-    expect(result.current.error).toBeNull();
+    const { result } = renderHook(() => useMerchantStats("GMERCHANT"));
+    expect(result.current.dueCount).toBe(1);
   });
 
-  it('returns zero counts and empty revenue for empty data', () => {
-    setupSubscriptions({ subscriptions: [] });
+  it("does not count a subscription as due before its next-charge ledger", () => {
+    mockSubs([sub({ nextChargeLedger: 5_000 })]);
+    mockEvents([]);
 
-    const { result } = renderHook(() =>
-      useMerchantStats({ chargeEvents: [] }),
-    );
+    const { result } = renderHook(() => useMerchantStats("GMERCHANT"));
+    expect(result.current.dueCount).toBe(0);
+  });
 
+  it("does not count a paused subscription as due or active", () => {
+    mockSubs([sub({ status: SubStatus.Paused, nextChargeLedger: 500 })]);
+    mockEvents([]);
+
+    const { result } = renderHook(() => useMerchantStats("GMERCHANT"));
     expect(result.current.dueCount).toBe(0);
     expect(result.current.activeCount).toBe(0);
-    expect(result.current.revenueThisMonth).toEqual({});
-    expect(result.current.loading).toBe(false);
-    expect(result.current.error).toBeNull();
   });
 
-  it('exposes the loading state from subscriptions', () => {
-    setupSubscriptions({ subscriptions: [], loading: true });
+  it("keys revenue by token and never sums across tokens", () => {
+    mockSubs([sub({ id: 1, token: "TOKEN_A" }), sub({ id: 2, token: "TOKEN_B" })]);
+    mockEvents([event({ subscriptionId: 1, amount: 10n }), event({ subscriptionId: 2, amount: 20n })]);
 
-    const { result } = renderHook(() =>
-      useMerchantStats({ chargeEvents: [] }),
-    );
+    const { result } = renderHook(() => useMerchantStats("GMERCHANT"));
+    const byToken = new Map(result.current.revenueThisMonth.map((r) => [r.token, r.total]));
+    expect(byToken.get("TOKEN_A")).toBe(10n);
+    expect(byToken.get("TOKEN_B")).toBe(20n);
+  });
 
+  it("excludes charges from a previous calendar month from the total", () => {
+    const lastMonth = new Date();
+    lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
+    mockSubs([sub({ id: 1 })]);
+    mockEvents([event({ subscriptionId: 1, amount: 50n, closedAt: lastMonth })]);
+
+    const { result } = renderHook(() => useMerchantStats("GMERCHANT"));
+    const tokenA = result.current.revenueThisMonth.find((r) => r.token === "TOKEN_A");
+    expect(tokenA?.total ?? 0n).toBe(0n);
+  });
+
+  it("returns zero counts and empty revenue for a merchant with no subscriptions", () => {
+    mockSubs([]);
+    mockEvents([]);
+
+    const { result } = renderHook(() => useMerchantStats("GMERCHANT"));
+    expect(result.current.dueCount).toBe(0);
+    expect(result.current.activeCount).toBe(0);
+    expect(result.current.revenueThisMonth).toEqual([]);
+  });
+
+  it("exposes loading and error from the underlying hooks", () => {
+    mockSubs(undefined, { loading: true });
+    mockEvents([], { error: new Error("boom") });
+
+    const { result } = renderHook(() => useMerchantStats("GMERCHANT"));
     expect(result.current.loading).toBe(true);
-    expect(result.current.dueCount).toBe(0);
-    expect(result.current.activeCount).toBe(0);
-    expect(result.current.revenueThisMonth).toEqual({});
-  });
-
-  it('exposes the error state from subscriptions', () => {
-    const error = new Error('failed to load subscriptions');
-    setupSubscriptions({ subscriptions: [], error });
-
-    const { result } = renderHook(() =>
-      useMerchantStats({ chargeEvents: [] }),
-    );
-
-    expect(result.current.error).toBe(error);
-    expect(result.current.loading).toBe(false);
-    expect(result.current.dueCount).toBe(0);
-    expect(result.current.activeCount).toBe(0);
-    expect(result.current.revenueThisMonth).toEqual({});
+    expect(result.current.error).toBeInstanceOf(Error);
   });
 });

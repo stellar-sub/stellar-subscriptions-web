@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TxProgress } from '@/components/ui/TxProgress';
 import { TokenSelect } from '@/components/plan/TokenSelect';
+import { parseAmount, formatAmount } from '@/lib/format';
 import { useTx } from '@/hooks/useTx';
+import { useWallet } from '@/hooks/useWallet';
 import { invalidatePlans } from '@/hooks/usePlans';
 import { createPlan, nativeTokenId, type TokenInfo } from '@/lib/contracts';
 
@@ -19,29 +21,7 @@ interface TokenSelection {
 }
 
 const DEFAULT_CHARGES = 12;
-
-function formatAmount(raw: bigint, decimals: number): string {
-  if (decimals <= 0) return raw.toString();
-  const negative = raw < 0n;
-  const abs = negative ? -raw : raw;
-  const base = 10n ** BigInt(decimals);
-  const whole = abs / base;
-  const frac = abs % base;
-  const fracStr = frac.toString().padStart(decimals, '0').replace(/0+$/, '');
-  const sign = negative ? '-' : '';
-  return fracStr.length > 0 ? `${sign}${whole}.${fracStr}` : `${sign}${whole}`;
-}
-
-function parseAmount(input: string, decimals: number): bigint | null {
-  const trimmed = input.trim();
-  if (trimmed === '') return null;
-  if (!/^\d*\.?\d*$/.test(trimmed)) return null;
-  const [wholePart, fracPart = ''] = trimmed.split('.');
-  if (fracPart.length > decimals) return null;
-  const whole = wholePart === '' ? 0n : BigInt(wholePart);
-  const frac = fracPart === '' ? 0n : BigInt(fracPart.padEnd(decimals, '0'));
-  return whole * 10n ** BigInt(decimals) + frac;
-}
+const MAX_PERIOD_DAYS = Math.floor(0xffff_ffff / 17_280);
 
 export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
   const [token, setToken] = useState<TokenSelection>({
@@ -52,7 +32,7 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
   const [amountInput, setAmountInput] = useState('');
   const [chargesInput, setChargesInput] = useState(String(DEFAULT_CHARGES));
   const [periodInput, setPeriodInput] = useState('30');
-  const [merchant, setMerchant] = useState('');
+  const { address } = useWallet();
   const [formError, setFormError] = useState<string | null>(null);
 
   const { run, phase, error, reset } = useTx();
@@ -81,7 +61,7 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
     const trimmed = periodInput.trim();
     if (!/^\d+$/.test(trimmed)) return null;
     const value = Number(trimmed);
-    if (!Number.isSafeInteger(value) || value <= 0) return null;
+    if (!Number.isSafeInteger(value) || value <= 0 || value > MAX_PERIOD_DAYS) return null;
     return value;
   }, [periodInput]);
 
@@ -108,10 +88,13 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
     amountPerPeriod > 0n &&
     charges !== null &&
     periodDays !== null &&
-    merchant.trim() !== '' &&
+    address !== null &&
     !capTooSmall &&
+    phase !== 'checking' &&
+    phase !== 'building' &&
     phase !== 'signing' &&
-    phase !== 'submitting';
+    phase !== 'submitting' &&
+    phase !== 'confirming';
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -134,7 +117,7 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
       return;
     }
     if (periodDays === null) {
-      setFormError('Enter a billing period of at least one day.');
+      setFormError(`Enter a billing period from 1 to ${MAX_PERIOD_DAYS} days.`);
       return;
     }
     if (defaultCap === null) {
@@ -145,10 +128,7 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
       setFormError('Cap must cover at least one charge');
       return;
     }
-    if (merchant.trim() === '') {
-      setFormError('Enter the merchant address that will receive charges.');
-      return;
-    }
+
 
     try {
       const result = await run((ctx) =>
@@ -184,14 +164,14 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
             setToken({
               tokenId: selection.tokenId,
               info: selection.info,
-              error: selection.error,
+              error: selection.invalid ? 'Not a valid token contract id.' : selection.unreadable ? 'This token could not be read.' : null,
             })
           }
         />
         <p className="text-xs text-gray-600">
           Not sure which token to use? Read the{' '}
           <a
-            href="/docs/token-support.md"
+            href="https://github.com/stellar-sub/stellar-subscriptions-web/blob/main/docs/token-support.md"
             className="underline"
             target="_blank"
             rel="noreferrer"
@@ -209,19 +189,7 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
         </p>
       )}
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor="merchant" className="text-sm font-medium">
-          Merchant address
-        </label>
-        <input
-          id="merchant"
-          type="text"
-          value={merchant}
-          onChange={(e) => setMerchant(e.target.value)}
-          placeholder="G..."
-          className="rounded-md border px-3 py-2 font-mono text-sm"
-        />
-      </div>
+      <p className="text-sm">Merchant (connected wallet): <span className="font-mono">{address ?? 'Connect your wallet'}</span></p>
 
       <div className="flex flex-col gap-2">
         <label htmlFor="amount" className="text-sm font-medium">
@@ -268,13 +236,17 @@ export function CreatePlanForm({ onCreated }: CreatePlanFormProps) {
         <input
           id="period"
           type="number"
+          max={MAX_PERIOD_DAYS}
           min={1}
           step={1}
+          aria-describedby="period-limit"
           value={periodInput}
           onChange={(e) => setPeriodInput(e.target.value)}
           className="rounded-md border px-3 py-2 text-sm"
         />
       </div>
+
+      <p id="period-limit" className="text-xs text-gray-600">Maximum {MAX_PERIOD_DAYS} days; the contract interval must fit in u32 ledgers.</p>
 
       <div className="rounded-md border bg-gray-50 p-3 text-sm">
         <div className="flex justify-between">

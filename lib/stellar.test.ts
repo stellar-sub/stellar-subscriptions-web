@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cursorLedger, explainError, withRetry } from "./stellar";
 import { LEDGER_SECONDS as FORMAT_LEDGER_SECONDS } from "./format";
 import { LEDGER_SECONDS } from "./stellar";
+import { walkEvents } from "./stellar";
+import { ContractError, readContract } from "./stellar";
 import { explainError, walkEvents, withRetry } from "./stellar";
 import { ContractError, explainError, readContract, withRetry } from "./stellar";
+import { WINDOW_MARGIN, eventWindowStart } from "./stellar";
 
 describe("withRetry", () => {
   beforeEach(() => {
@@ -75,18 +78,33 @@ describe("readContract", () => {
 });
 
 describe("explainError", () => {
-  it("explains known error codes", () => {
-    expect(explainError("RATE_LIMIT")).toMatch(/rate limit/i);
+  const errors = { 5: "Your balance is insufficient to complete this payment." };
+
+  it("explains known contract error codes", () => {
+    expect(explainError("HostError: Error(Contract, #5)", errors).message).toMatch(/insufficient/i);
   });
 
   it("falls back gracefully for unknown codes", () => {
-    const message = explainError("SOME_UNKNOWN_CODE");
+    const message = explainError("SOME_UNKNOWN_CODE", errors).message;
     expect(typeof message).toBe("string");
     expect(message.length).toBeGreaterThan(0);
   });
 
-  it("explains balance-style messages", () => {
-    expect(explainError("insufficient balance")).toMatch(/balance/i);
+  it("explains insufficient-balance host error codes", () => {
+    expect(explainError("HostError: Error(Contract, #10)", errors).message).toMatch(/enough of this token/);
+    expect(explainError("HostError: Error(Storage, #13)", errors).message).toMatch(/enough of this token/);
+  });
+
+  it("does not treat unrelated messages mentioning balance as insufficient funds", () => {
+    for (const raw of [
+      "balance sheet export failed",
+      "unexpected balance in ledger stream",
+      "trustline cache warmed",
+      "insufficient evidence in request",
+    ]) {
+      expect(explainError(raw, errors).message).not.toMatch(/enough of this token/);
+      expect(explainError(raw, errors).message).toMatch(/couldn't complete/);
+    }
   });
 });
 
@@ -204,5 +222,12 @@ describe("walkEvents", () => {
       cursor: "cursor-38",
       limit: 200,
     });
+  });
+});
+
+describe("eventWindowStart", () => {
+  it("starts WINDOW_MARGIN ledgers inside the node's oldest ledger", () => {
+    expect(eventWindowStart(4_000_000)).toBe(4_000_000 + WINDOW_MARGIN);
+    expect(WINDOW_MARGIN).toBe(200);
   });
 });

@@ -124,11 +124,19 @@ describe("useAsync", () => {
 
 const readSubscriptions = vi.fn();
 
-vi.mock("./useContracts", () => ({
-  readSubscriptions: (...args: unknown[]) => readSubscriptions(...args),
+vi.mock("@/lib/contracts", () => ({
+  getSubscriptionsBySubscriber: (...args: unknown[]) => readSubscriptions(...args),
+  getSubscriptionsByMerchant: vi.fn(),
+  getSubscription: vi.fn(),
+}));
+
+vi.mock("@/hooks/useWallet", () => ({
+  useWallet: () => ({ network: "testnet" }),
 }));
 
 describe("useSubscriptions", () => {
+  const SUBSCRIBER = "GBKAVFZ5GCZMMIV3ZKZL5USKFYT5DBBZTY4P5V5J75ANHWTX7GASETK4";
+
   beforeEach(() => {
     vi.useFakeTimers();
     readSubscriptions.mockReset();
@@ -139,13 +147,14 @@ describe("useSubscriptions", () => {
   });
 
   it("serves a fresh cache entry without a new RPC call on remount", async () => {
-    const { useSubscriptions } = await import("./useSubscriptions");
-    const { invalidateSubscriptions } = await import("./useSubscriptions");
+    const { useSubscriptions, invalidateSubscriptions } = await import(
+      "./useSubscriptions"
+    );
     invalidateSubscriptions();
 
     readSubscriptions.mockResolvedValueOnce(["sub-1"]);
 
-    const first = renderHook(() => useSubscriptions());
+    const first = renderHook(() => useSubscriptions(SUBSCRIBER));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -155,7 +164,7 @@ describe("useSubscriptions", () => {
     expect(readSubscriptions).toHaveBeenCalledTimes(1);
     first.unmount();
 
-    const second = renderHook(() => useSubscriptions());
+    const second = renderHook(() => useSubscriptions(SUBSCRIBER));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -174,7 +183,7 @@ describe("useSubscriptions", () => {
       .mockResolvedValueOnce(["sub-1"])
       .mockResolvedValueOnce(["sub-1", "sub-2"]);
 
-    const first = renderHook(() => useSubscriptions());
+    const first = renderHook(() => useSubscriptions(SUBSCRIBER));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -188,7 +197,7 @@ describe("useSubscriptions", () => {
       await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
     });
 
-    const second = renderHook(() => useSubscriptions());
+    const second = renderHook(() => useSubscriptions(SUBSCRIBER));
     // Stale data is available synchronously on first render.
     expect(second.result.current.data).toEqual(["sub-1"]);
 
@@ -213,7 +222,7 @@ describe("useSubscriptions", () => {
       .mockResolvedValueOnce(["sub-1"])
       .mockResolvedValueOnce(["sub-2"]);
 
-    const first = renderHook(() => useSubscriptions());
+    const first = renderHook(() => useSubscriptions(SUBSCRIBER));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -224,7 +233,7 @@ describe("useSubscriptions", () => {
 
     invalidateSubscriptions();
 
-    const second = renderHook(() => useSubscriptions());
+    const second = renderHook(() => useSubscriptions(SUBSCRIBER));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });

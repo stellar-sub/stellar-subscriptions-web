@@ -1,13 +1,12 @@
 import bundleAnalyzer from "@next/bundle-analyzer";
 
 /**
- * Static security headers. The Content-Security-Policy is set per request in
- * `middleware.ts` because it carries a nonce for the inline scripts.
+ * Static security headers. The Content-Security-Policy (which carries the
+ * per-request nonce and the `frame-ancestors` directive), Referrer-Policy and
+ * Permissions-Policy are set in `middleware.ts` so each header is defined once.
  */
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Strict-Transport-Security", value: "max-age=63072000" },
 ];
 

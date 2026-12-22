@@ -9,13 +9,17 @@ import { SubStatus, type Subscription } from "@/types";
 /**
  * Whether the subscription has reached a final state.
  *
- * Returns `true` when the status is `Cancelled` or `Exhausted`, `false`
- * otherwise. Assumes `status` is one of the known `SubStatus` values.
- * Mirrors the contract's rule that a cancelled or exhausted subscription can
- * never be charged again.
+ * Returns `true` when the status is `Cancelled`, `Exhausted` or
+ * `MerchantEnded`, `false` otherwise. Assumes `status` is one of the known
+ * `SubStatus` values. Mirrors the contract's rule that a cancelled, exhausted
+ * or merchant-ended subscription can never be charged again.
  */
 export function isFinal(sub: Pick<Subscription, "status">): boolean {
-  return sub.status === SubStatus.Cancelled || sub.status === SubStatus.Exhausted;
+  return (
+    sub.status === SubStatus.Cancelled ||
+    sub.status === SubStatus.Exhausted ||
+    sub.status === SubStatus.MerchantEnded
+  );
 }
 
 /**
