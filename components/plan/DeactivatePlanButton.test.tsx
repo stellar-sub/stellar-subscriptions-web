@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import DeactivatePlanButton from './DeactivatePlanButton';
 import * as usePlans from '@/hooks/usePlans';
 
-vi.mock('@/lib/useTx', () => ({
+vi.mock('@/hooks/useTx', () => ({
   useTx: vi.fn(),
 }));
 
@@ -22,67 +22,81 @@ vi.mock('@/hooks/usePlans', async () => {
   };
 });
 
-import { useTx } from '@/lib/useTx';
+import { useTx } from '@/hooks/useTx';
 import { deactivatePlan } from '@/lib/contracts';
 
 const mockedUseTx = vi.mocked(useTx);
 const mockedDeactivatePlan = vi.mocked(deactivatePlan);
 const mockedInvalidatePlans = vi.mocked(usePlans.invalidatePlans);
 
+const makeTx = (run: ReturnType<typeof vi.fn>) =>
+  ({
+    run,
+    phase: 'idle',
+    hash: null,
+    error: null,
+    pending: false,
+    reset: vi.fn(),
+  }) as unknown as ReturnType<typeof useTx>;
+
 describe('DeactivatePlanButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('calls invalidatePlans after a successful deactivation', async () => {
-    const execute = vi.fn().mockResolvedValue(undefined);
-    mockedUseTx.mockReturnValue({
-      execute,
-      status: 'idle',
-      error: null,
-    } as unknown as ReturnType<typeof useTx>);
-    mockedDeactivatePlan.mockResolvedValue(undefined as never);
+  it('calls invalidatePlans and closes the dialog after a successful deactivation', async () => {
+    const run = vi.fn().mockResolvedValue({ hash: '0xabc' });
+    mockedUseTx.mockReturnValue(makeTx(run));
 
     render(<DeactivatePlanButton planId="plan-1" />);
 
     fireEvent.click(screen.getByRole('button', { name: /deactivate/i }));
 
     const confirmButton = await screen.findByRole('button', {
-      name: /confirm/i,
+      name: /^deactivate plan$/i,
     });
     fireEvent.click(confirmButton);
 
     await waitFor(() => {
-      expect(execute).toHaveBeenCalled();
+      expect(run).toHaveBeenCalled();
     });
+
+    expect(mockedDeactivatePlan).toHaveBeenCalledWith(
+      expect.anything(),
+      'plan-1'
+    );
 
     await waitFor(() => {
       expect(mockedInvalidatePlans).toHaveBeenCalled();
     });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: /^deactivate plan$/i })
+      ).not.toBeInTheDocument();
+    });
   });
 
-  it('does not call invalidatePlans when deactivation rejects', async () => {
-    const execute = vi.fn().mockRejectedValue(new Error('tx failed'));
-    mockedUseTx.mockReturnValue({
-      execute,
-      status: 'idle',
-      error: null,
-    } as unknown as ReturnType<typeof useTx>);
-    mockedDeactivatePlan.mockRejectedValue(new Error('tx failed'));
+  it('does not call invalidatePlans and keeps the dialog open when run returns null', async () => {
+    const run = vi.fn().mockResolvedValue(null);
+    mockedUseTx.mockReturnValue(makeTx(run));
 
     render(<DeactivatePlanButton planId="plan-1" />);
 
     fireEvent.click(screen.getByRole('button', { name: /deactivate/i }));
 
     const confirmButton = await screen.findByRole('button', {
-      name: /confirm/i,
+      name: /^deactivate plan$/i,
     });
     fireEvent.click(confirmButton);
 
     await waitFor(() => {
-      expect(execute).toHaveBeenCalled();
+      expect(run).toHaveBeenCalled();
     });
 
     expect(mockedInvalidatePlans).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: /^deactivate plan$/i })
+    ).toBeInTheDocument();
   });
 });

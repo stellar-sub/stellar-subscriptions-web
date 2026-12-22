@@ -266,4 +266,45 @@ describe("WalletProvider", () => {
       });
     }
   });
+
+  it("connects and disconnects when localStorage throws", async () => {
+    const throwingStorage = {
+      getItem: vi.fn(() => {
+        throw new Error("storage blocked");
+      }),
+      setItem: vi.fn(() => {
+        throw new Error("storage blocked");
+      }),
+      removeItem: vi.fn(() => {
+        throw new Error("storage blocked");
+      }),
+    };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(throwingStorage.getItem);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(throwingStorage.setItem);
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(throwingStorage.removeItem);
+
+    vi.mocked(freighter.connect).mockResolvedValue(ADDR1);
+    vi.mocked(freighter.walletNetwork).mockResolvedValue("testnet");
+
+    const user = userEvent.setup();
+    render(
+      <WalletProvider>
+        <TestComponent />
+      </WalletProvider>
+    );
+
+    await user.click(screen.getByText("Connect"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("address")).toHaveTextContent(ADDR1);
+    });
+
+    await user.click(screen.getByText("Disconnect"));
+
+    expect(screen.getByTestId("address")).toHaveTextContent("disconnected");
+    expect(throwingStorage.setItem).toHaveBeenCalled();
+    expect(throwingStorage.removeItem).toHaveBeenCalled();
+
+    vi.restoreAllMocks();
+  });
 });

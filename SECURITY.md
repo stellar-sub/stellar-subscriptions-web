@@ -13,10 +13,9 @@ We actively maintain and provide security fixes for the latest released version 
 
 We take the security of this project seriously. If you believe you have found a security vulnerability, please report it to us responsibly. **Please do not open a public GitHub issue, pull request, or discuss the vulnerability publicly** until we have had a chance to address it.
 
-You can report a vulnerability through either of the following channels:
+Please use GitHub's [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability) feature, under the **Security** tab of this repository ("Report a vulnerability"). This keeps the report private and gives maintainers a structured way to collaborate with you on it, with no separate contact address to keep up to date.
 
-1. **GitHub Private Security Advisory (preferred):** Use the [Report a vulnerability](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability) feature under the **Security** tab of this repository. This keeps the report private and gives us a structured way to collaborate with you.
-2. **Email:** Send your report to the maintainers at **[INSERT SECURITY CONTACT EMAIL]**. If possible, encrypt sensitive details using our PGP key (see below).
+> **Maintainers:** private vulnerability reporting is not currently enabled for this repository. A repository admin needs to turn it on under **Settings → Security → Private vulnerability reporting** before the link above will work for reporters.
 
 ### What to Include in Your Report
 
@@ -29,14 +28,6 @@ To help us triage and resolve the issue quickly, please include as much of the f
 - Your assessment of severity (e.g., using [CVSS](https://www.first.org/cvss/)).
 - Whether you intend to disclose the issue publicly, and any proposed timeline.
 - How you would like to be credited (name, handle, or anonymous).
-
-### PGP Key
-
-If you prefer encrypted email, please use our PGP key:
-
-```
-[INSERT PGP PUBLIC KEY BLOCK]
-```
 
 ## Response SLA
 
@@ -53,14 +44,18 @@ These are targets, not guarantees. Complex issues may require additional time, a
 
 ## Scope
 
+This repository is the Next.js front end for Stellar Subscriptions — it holds no on-chain contract code.
+
 ### In Scope
 
-- **Smart contracts:** Solidity (or equivalent) contracts, including deployment scripts and upgrade mechanisms.
-- **Application:** The web/application front-end, backend services, and APIs in this repository.
-- **Wallet integration:** Wallet connection flows, transaction signing, key handling, and related integration code.
+- **Wallet connection and signing:** the Freighter integration in `lib/freighter.ts` and `components/wallet/*` — connection flow, account/network switching, and how signing requests are built.
+- **Transaction building:** how `lib/stellar.ts` and `lib/contracts.ts` build, simulate and submit transactions, and how contract responses and errors are decoded and surfaced.
+- **Content Security Policy and HTTP headers:** the CSP and other security headers set in `next.config.mjs` and `middleware.ts`.
+- **Application code:** any other front-end code in this repository (pages, components, hooks, API routes) that could leak secrets, misrepresent on-chain state, or allow unauthorized actions.
 
 ### Out of Scope
 
+- The on-chain subscription, plan and registry contracts themselves. This repository only holds typed bindings to them (`lib/contracts.ts`); the contract source lives in a separate repository — please report contract-level issues there.
 - Vulnerabilities in third-party dependencies that are already publicly disclosed and have an available upstream fix (please report those upstream).
 - Issues requiring physical access to a device or that rely on a compromised user environment.
 - Social engineering, phishing, or spam attacks against maintainers or users.

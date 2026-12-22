@@ -3,6 +3,8 @@
  * Compare token balances with committed spend to show how many charges can be afforded
  */
 
+import { formatToken } from "@/lib/format";
+
 /**
  * Calculate how many more charges a token balance can afford given committed spend
  * Returns a human-readable string describing the affordability
@@ -63,19 +65,20 @@ export function getAffordabilityInfo(
   balance: bigint,
   committedSpend: bigint,
   amountPerCharge: bigint,
-  token: string
+  token: string,
+  decimals: number
 ): {
   sufficient: boolean;
   chargesAffordable: bigint;
   message: string;
 } {
   const sufficient = balanceSufficient(balance, committedSpend);
-  const chargesAffordable = balance / amountPerCharge;
+  const chargesAffordable = amountPerCharge === 0n ? 0n : balance / amountPerCharge;
 
   let message = "";
   if (!sufficient) {
     const shortfall = committedSpend - balance;
-    message = `Balance short by ${shortfall} ${token}. `;
+    message = `Balance short by ${formatToken(shortfall, token, decimals)}. `;
   }
   message += formatAffordability(balance, amountPerCharge, token);
 

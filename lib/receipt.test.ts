@@ -1,70 +1,75 @@
-import { describe, it, expect } from 'vitest';
-import { generateReceiptText, generateReceiptHTML } from './receipt';
+import { describe, it, expect } from "vitest";
+import { generateReceiptText, generateReceiptHTML, type ReceiptData } from "./receipt";
+import type { ChargeEvent } from "@/types";
 
-const baseCharge = {
-  amount: '12.34',
-  token: 'USDC',
-  merchant: '0x1234567890abcdef1234567890abcdef12345678',
-  hash: '0xabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd',
-  date: '2024-01-15T10:30:00.000Z',
-};
+function event(overrides: Partial<ChargeEvent> = {}): ChargeEvent {
+  return {
+    subscriptionId: 42,
+    merchant: "G_MERCHANT",
+    amount: 123_4000n,
+    totalCharged: 123_4000n,
+    exhausted: false,
+    ledger: 1_000,
+    closedAt: new Date("2024-01-15T10:30:00.000Z"),
+    txHash: "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd",
+    ...overrides,
+  };
+}
 
-describe('generateReceiptText', () => {
-  it('includes the charge amount', () => {
-    const text = generateReceiptText(baseCharge as any);
-    expect(text).toContain(baseCharge.amount);
+function receipt(overrides: Partial<ReceiptData> = {}): ReceiptData {
+  return {
+    event: event(),
+    subscription: { id: 42 },
+    token: { contractId: "C_TOKEN", symbol: "USDC", name: "USD Coin", decimals: 4 },
+    network: "testnet",
+    ...overrides,
+  };
+}
+
+describe("generateReceiptText", () => {
+  it("formats the amount with the token's decimals and symbol, not raw units", () => {
+    const text = generateReceiptText(receipt());
+    expect(text).toContain("123.4 USDC");
+    expect(text).not.toContain("1234000");
   });
 
-  it('includes the token', () => {
-    const text = generateReceiptText(baseCharge as any);
-    expect(text).toContain(baseCharge.token);
+  it("includes the subscription id and network", () => {
+    const text = generateReceiptText(receipt());
+    expect(text).toContain("#42");
+    expect(text).toContain("testnet");
   });
 
-  it('includes the merchant', () => {
-    const text = generateReceiptText(baseCharge as any);
-    expect(text).toContain(baseCharge.merchant);
+  it("includes an explorer link for the receipt's network", () => {
+    const text = generateReceiptText(receipt({ network: "mainnet" }));
+    expect(text).toContain("stellar.expert/explorer/public");
+    expect(text).toContain(event().txHash);
   });
 
-  it('includes the hash', () => {
-    const text = generateReceiptText(baseCharge as any);
-    expect(text).toContain(baseCharge.hash);
-  });
-
-  it('includes the date', () => {
-    const text = generateReceiptText(baseCharge as any);
-    expect(text).toContain(baseCharge.date);
+  it("includes the merchant and date", () => {
+    const text = generateReceiptText(receipt());
+    expect(text).toContain("G_MERCHANT");
+    expect(text).toContain("January 15, 2024");
   });
 });
 
-describe('generateReceiptHTML', () => {
-  it('includes the charge amount', () => {
-    const html = generateReceiptHTML(baseCharge as any);
-    expect(html).toContain(baseCharge.amount);
+describe("generateReceiptHTML", () => {
+  it("formats the amount with the token's decimals and symbol", () => {
+    const html = generateReceiptHTML(receipt());
+    expect(html).toContain("123.4");
+    expect(html).toContain("USDC");
   });
 
-  it('includes the token', () => {
-    const html = generateReceiptHTML(baseCharge as any);
-    expect(html).toContain(baseCharge.token);
+  it("includes the subscription id, network and an explorer link", () => {
+    const html = generateReceiptHTML(receipt());
+    expect(html).toContain("#42");
+    expect(html).toContain("testnet");
+    expect(html).toContain("stellar.expert/explorer/testnet/tx/");
   });
 
-  it('includes the merchant', () => {
-    const html = generateReceiptHTML(baseCharge as any);
-    expect(html).toContain(baseCharge.merchant);
-  });
-
-  it('includes the hash', () => {
-    const html = generateReceiptHTML(baseCharge as any);
-    expect(html).toContain(baseCharge.hash);
-  });
-
-  it('escapes angle brackets in a crafted merchant address to prevent XSS', () => {
-    const crafted = {
-      ...baseCharge,
-      merchant: '<script>alert(1)</script>',
-    };
-    const html = generateReceiptHTML(crafted as any);
-    expect(html).not.toContain('<script>');
-    expect(html).not.toContain('</script>');
-    expect(html).toContain('&lt;script&gt;');
+  it("escapes angle brackets in a crafted merchant address to prevent XSS", () => {
+    const html = generateReceiptHTML(receipt({ event: event({ merchant: "<script>alert(1)</script>" }) }));
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("</script>");
+    expect(html).toContain("&lt;script&gt;");
   });
 });

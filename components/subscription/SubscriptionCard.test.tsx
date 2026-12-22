@@ -21,9 +21,13 @@ vi.mock("@/hooks/useLedger", () => ({
 }));
 
 // NextChargeCountdown calls useLedger and useWallet internally — mock it out
-// so we only test SubscriptionCard's own behaviour here.
+// so we only test SubscriptionCard's own behaviour here. Renders the raw
+// nextChargeLedger it was passed so a test can tell whether a re-render
+// actually carried the new sub through, rather than being memo-skipped.
 vi.mock("./NextChargeCountdown", () => ({
-  NextChargeCountdown: () => <div data-testid="next-charge-countdown" />,
+  NextChargeCountdown: ({ sub }: { sub: { nextChargeLedger: number } }) => (
+    <div data-testid="next-charge-countdown">{sub.nextChargeLedger}</div>
+  ),
 }));
 
 // CapProgress talks to useToken; mock it out for the same reason.
@@ -159,6 +163,30 @@ describe("SubscriptionCard", () => {
 
       renderCard({ planId: 42 });
       expect(screen.getByTestId("plan-name-error")).toHaveTextContent("Plan unavailable");
+    });
+  });
+
+  // ── Memo comparator ──────────────────────────────────────────────────────
+
+  describe("memoized re-render on nextChargeLedger change", () => {
+    it("re-renders with the new nextChargeLedger when both the old and new value were already overdue", () => {
+      // The old comparator bucketed any already-overdue ledger (relative to
+      // a fixed baseline of 0) down to the same value, so two different
+      // already-overdue nextChargeLedger values compared as equal and the
+      // memoized card kept showing the stale value.
+      const { rerender } = render(<SubscriptionCard sub={{ ...baseSub, nextChargeLedger: -5 }} />);
+      expect(screen.getByTestId("next-charge-countdown")).toHaveTextContent("-5");
+
+      rerender(<SubscriptionCard sub={{ ...baseSub, nextChargeLedger: -20 }} />);
+      expect(screen.getByTestId("next-charge-countdown")).toHaveTextContent("-20");
+    });
+
+    it("re-renders from not-due to due when nextChargeLedger moves into the past", () => {
+      const { rerender } = render(<SubscriptionCard sub={{ ...baseSub, nextChargeLedger: 1_200 }} />);
+      expect(screen.queryByTestId("due-now-badge")).not.toBeInTheDocument();
+
+      rerender(<SubscriptionCard sub={{ ...baseSub, nextChargeLedger: 900 }} />);
+      expect(screen.getByTestId("due-now-badge")).toBeInTheDocument();
     });
   });
 });

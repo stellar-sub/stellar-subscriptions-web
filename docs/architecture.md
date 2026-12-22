@@ -16,7 +16,7 @@ This page explains how reads, writes and the wallet fit together. Read it before
 flowchart TD
   subgraph UI["React UI (client components)"]
     Pages["app/* pages and components/*"]
-    Hooks["hooks/*<br/>useAsync · useTx · useWallet · useSubscriptions · usePlans · useToken · useLedger"]
+    Hooks["hooks/*<br/>useAsync · useTx · useWallet · useSubscriptions · usePlans · useToken · useLedger · useMerchantStats"]
   end
 
   subgraph Wallet["Wallet layer"]
@@ -126,12 +126,13 @@ Components read this state through `useWallet()`. Calling it outside the provide
 | Hook | File | What it does |
 | --- | --- | --- |
 | `useWallet` | `hooks/useWallet.ts` | Reads `WalletState` from context. |
-| `useAsync(load, deps)` | `hooks/useAsync.ts` | Runs a loader when `deps` change. Returns `{ data, error, loading, reload }`. Passing `null` stays idle. Stale responses are discarded, so switching accounts never shows the previous account's data. |
+| `useAsync(load, deps)` | `hooks/useAsync.ts` | Runs a loader when `deps` change. Returns `{ data, error, loading, reload, refetch }`. Passing `null` stays idle. Stale responses are discarded, so switching accounts never shows the previous account's data. |
 | `useTx()` | `hooks/useTx.ts` | Drives one write. `run(action)` calls `action(writeCtx(setPhase))`, tracks `phase`, `hash` and `error`, and resolves to the result or `null`. |
 | `useSubscriptions`, `useSubscription`, `useMerchantSubscriptions` | `hooks/useSubscriptions.ts` | Subscription reads, keyed on network and account. |
 | `usePlans`, `usePlan`, `useMerchantPlans` | `hooks/usePlans.ts` | Plan reads, keyed on network. |
 | `useToken`, `useTokenBalance` | `hooks/useToken.ts` | Token metadata and balance. |
 | `useLedger(network)` | `hooks/useLedger.ts` | The latest ledger, refreshed every 15 seconds. Countdowns use it, because the contracts schedule charges by ledger number, not by the local clock. |
+| `useMerchantStats(merchant)` | `hooks/useMerchantStats.ts` | Due/active subscription counts and per-token revenue for the merchant dashboard. Due counting uses `useLedger`'s live network ledger, not the merchant's own `lastChargeLedger` history, so a never-charged subscription can still be counted as due. |
 
 Read hooks are thin wrappers. For example, `useSubscriptions` calls `useAsync(() => getSubscriptionsBySubscriber(network, subscriber), [network, subscriber])`.
 
@@ -197,7 +198,6 @@ stateDiagram-v2
 `TxProgress` renders this state. It shows the step list while in progress, a success line with an explorer link, or the error message. It accepts `withCheck` to include the `checking` step, but nothing passes `true` today.
 
 ## Trace: subscribe, from click to transaction
-=======
 
 This is the path a new contributor should be able to follow end to end.
 
@@ -249,7 +249,7 @@ When you write new copy about a subscription, derive it from these rules. `lib/s
 
 These are facts about the code today. Check them before relying on them.
 
-- The merchant write functions (`charge`, `createPlan`, `deactivatePlan`) and the merchant hooks (`useMerchantPlans`, `useMerchantSubscriptions`) exist, but no screen calls them yet. Links to `/merchant` and `/merchant/plans/new` point at routes that are not in `app/`.
+- The merchant dashboard (`app/merchant/page.tsx`), its subscriptions list (`app/merchant/subscriptions/page.tsx`) and plan creation (`app/merchant/plans/new/page.tsx`) now exist and call the merchant write functions and hooks described above.
 - `TxProgress` accepts `withCheck` for the eligibility step. Nothing passes `true`, so the `checking` step is never shown, even though `charge()` sets that phase.
 - Mainnet is not deployed by default. It only works when all three `NEXT_PUBLIC_MAINNET_*_CONTRACT` variables are set.
 - The contract source is not in this repository. The error tables and `DEPLOYMENTS` mirror it, so when the contract changes, update `lib/contracts.ts` and `types/index.ts` in the same change. `.env.example` points to the contracts repo for the deployment record.

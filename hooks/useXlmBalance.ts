@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useWallet } from '@/hooks/useWallet';
 import { useLedger } from '@/hooks/useLedger';
 import { getTokenBalance } from '@/lib/contracts';
@@ -19,6 +19,7 @@ export function useXlmBalance(): UseXlmBalanceResult {
   const [balance, setBalance] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const ledgerSequence =
     ledger && typeof ledger === 'object' && 'sequence' in ledger
@@ -27,6 +28,7 @@ export function useXlmBalance(): UseXlmBalanceResult {
 
   useEffect(() => {
     if (!address) {
+      hasLoadedRef.current = false;
       setBalance(null);
       setLoading(false);
       setError(null);
@@ -36,7 +38,9 @@ export function useXlmBalance(): UseXlmBalanceResult {
     let active = true;
 
     const fetchBalance = async () => {
-      setLoading(true);
+      if (!hasLoadedRef.current) {
+        setLoading(true);
+      }
       setError(null);
 
       try {
@@ -52,6 +56,7 @@ export function useXlmBalance(): UseXlmBalanceResult {
         }
       } finally {
         if (active) {
+          hasLoadedRef.current = true;
           setLoading(false);
         }
       }

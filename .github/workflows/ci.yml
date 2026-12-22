@@ -6,49 +6,66 @@ on:
     branches: [main]
 
 jobs:
+  # Reports first and independently of the test jobs (#478). It fails fast on
+  # malformed package manifests, workflow YAML, JSON files and source files
+  # containing stray Markdown fences.
+  fast-gate:
+    name: Fast syntax gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20
+          cache: npm
+      - name: Validate package.json and install dependencies
+        run: npm ci
+      - name: Lint workflow YAML
+        uses: raven-actions/actionlint@v1
+      - name: Parse every JSON file
+        run: node scripts/validate-json.mjs
+      - name: Reject Markdown fences in source files
+        run: node scripts/check-source-fences.mjs
   format:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 20
           cache: npm
       - run: npm ci
       - name: Check formatting
         run: npm run format:check
-      - run: npm run format:check
 
   checks:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [20]
-  test:
-    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 20
           cache: npm
       - run: npm ci
       - run: npm run check:licenses
       - run: npm run lint
       - run: npm run typecheck
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
       - run: npm test
       - run: npm run build
       - run: npm run analyze
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle-report
           path: .next/analyze
           if-no-files-found: ignore
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run test

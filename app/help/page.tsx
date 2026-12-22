@@ -39,7 +39,7 @@ const SECTIONS = [
       "Cancelling is permanent for charges: once you cancel, no further charges can ever happen on that subscription.",
     ],
     link: {
-      href: "/docs/subscription-lifecycle.md",
+      href: "https://github.com/stellar-sub/stellar-subscriptions-web/blob/main/docs/subscription-lifecycle.md",
       label: "Read the full subscription lifecycle",
       text: "See every subscription status, what causes each transition, which are reversible, and what happens to funds in each state.",
     },
@@ -127,7 +127,7 @@ export default function HelpPage() {
         <p className="text-sm text-muted">
           Running a plan yourself? The{" "}
           <a
-            href="https://github.com/your-org/subscription-dapp/blob/main/docs/merchant-guide.md"
+            href="https://github.com/stellar-sub/stellar-subscriptions-web/blob/main/docs/merchant-guide.md"
             className="text-brand hover:underline"
           >
             merchant guide
@@ -143,9 +143,12 @@ export default function HelpPage() {
         </h2>
         <p className="text-sm text-muted">
           Plans can be priced in any SEP-41 token, including native XLM through its Stellar Asset Contract. Read{" "}
-          <Link href="/docs/token-support.md" className="text-brand hover:underline">
+          <a
+            href="https://github.com/stellar-sub/stellar-subscriptions-web/blob/main/docs/token-support.md"
+            className="text-brand hover:underline"
+          >
             token support
-          </Link>{" "}
+          </a>{" "}
           to learn what is accepted and how to find a token&apos;s contract id.
         </p>
       </section>

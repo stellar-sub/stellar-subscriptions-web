@@ -16,25 +16,73 @@ export interface ChargeEstimate {
  * Includes a clear note that this is an estimate, not a promise
  */
 export function generateChargeICS(estimate: ChargeEstimate): string {
-  const uid = `charge-${estimate.subscriptionId}-${Date.now()}@stellar-subscriptions`;
   const dtstart = toICalDate(estimate.estimatedDate);
   const dtstamp = toICalDate(new Date());
+  const uid = `charge-${estimate.subscriptionId}-${toICalDate(estimate.estimatedDate)}@stellar-subscriptions`;
 
-  return `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//Stellar Subscriptions//EN
-CALSCALE:GREGORIAN
-METHOD:PUBLISH
-BEGIN:VEVENT
-UID:${uid}
-DTSTAMP:${dtstamp}
-DTSTART:${dtstart}
-SUMMARY:Estimated Subscription Charge: ${estimate.amount} ${estimate.token}
-DESCRIPTION:Estimated charge from your Stellar subscription (ID: ${estimate.subscriptionId}).\\n\\nIMPORTANT: This is an ESTIMATE and not a promise. The actual charge may happen at a different time depending on blockchain conditions.\\n\\nAmount: ${estimate.amount} ${estimate.token}\\nToken: ${estimate.token}
-STATUS:TENTATIVE
-TRANSP:TRANSPARENT
-END:VEVENT
-END:VCALENDAR`;
+  const summary = escapeICalText(
+    `Estimated Subscription Charge: ${estimate.amount} ${estimate.token}`,
+  );
+  const description = escapeICalText(
+    `Estimated charge from your Stellar subscription (ID: ${estimate.subscriptionId}).\n\nIMPORTANT: This is an ESTIMATE and not a promise. The actual charge may happen at a different time depending on blockchain conditions.\n\nAmount: ${estimate.amount} ${estimate.token}\nToken: ${estimate.token}`,
+  );
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Stellar Subscriptions//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    `DTSTAMP:${dtstamp}`,
+    `DTSTART:${dtstart}`,
+    `SUMMARY:${summary}`,
+    `DESCRIPTION:${description}`,
+    "STATUS:TENTATIVE",
+    "TRANSP:TRANSPARENT",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+
+  return lines.map(foldICalLine).join("\r\n") + "\r\n";
+}
+
+/**
+ * Escape a text value per RFC 5545 section 3.3.11
+ */
+function escapeICalText(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n|\r|\n/g, "\\n");
+}
+
+/**
+ * Fold a content line at 75 octets per RFC 5545 section 3.1
+ */
+function foldICalLine(line: string): string {
+  const encoder = new TextEncoder();
+  const chunks: string[] = [];
+  let current = "";
+  let currentBytes = 0;
+  let limit = 75;
+
+  for (const char of line) {
+    const charBytes = encoder.encode(char).length;
+    if (currentBytes + charBytes > limit) {
+      chunks.push(current);
+      current = "";
+      currentBytes = 0;
+      limit = 74; // continuation lines start with a single space
+    }
+    current += char;
+    currentBytes += charBytes;
+  }
+  chunks.push(current);
+
+  return chunks.join("\r\n ");
 }
 
 /**

@@ -6,8 +6,10 @@ import { useSubscription } from "@/hooks/useSubscriptions";
 import { describeInterval } from "@/lib/format";
 import { SubStatus } from "@/types";
 import { AddressLink } from "@/components/ui/AddressLink";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { TokenAmount } from "@/components/ui/TokenAmount";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingBlock } from "@/components/ui/Spinner";
 import { CapProgress } from "@/components/subscription/CapProgress";
 import { NextChargeCountdown } from "@/components/subscription/NextChargeCountdown";
@@ -18,8 +20,25 @@ import { ChargeHistory } from "@/components/subscription/ChargeHistory";
 
 export default function SubscriptionDetailPage() {
   const params = useParams();
-  const id = params.id ? parseInt(params.id as string) : null;
+  const rawId = typeof params.id === "string" ? params.id : "";
+  const id = /^\d+$/.test(rawId) ? Number(rawId) : null;
   const sub = useSubscription(id);
+
+  if (id === null) {
+    return (
+      <div className="space-y-6">
+        <EmptyState
+          title="Subscription not found"
+          description={`"${rawId}" isn't a valid subscription id.`}
+          action={
+            <Link href="/subscriptions" className="btn-secondary">
+              Back to subscriptions
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
 
   if (sub.error) {
     return (
@@ -43,7 +62,10 @@ export default function SubscriptionDetailPage() {
       <header className="space-y-2">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-semibold text-fg">Subscription #{subscription.id}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-3xl font-semibold text-fg">Subscription #{subscription.id}</h1>
+              <CopyButton value={String(subscription.id)} label="Copy subscription ID" iconOnly />
+            </div>
             <p className="mt-1 text-sm text-muted">
               <TokenAmount token={subscription.token} value={subscription.amountPerPeriod} />
               {" every "}

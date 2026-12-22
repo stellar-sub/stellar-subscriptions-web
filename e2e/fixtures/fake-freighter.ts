@@ -9,7 +9,7 @@
  *
  * Usage:
  *
- *   import { installFakeFreighter } from './fixtures/fake-freighter';
+ *   import { installFakeFreighter } from './fake-freighter';
  *
  *   test.beforeEach(async ({ page }) => {
  *     await installFakeFreighter(page, { publicKey: 'G...' });

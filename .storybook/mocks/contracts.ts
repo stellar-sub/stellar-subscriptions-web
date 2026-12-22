@@ -12,7 +12,7 @@ export async function getTokenBalance(): Promise<bigint> {
   return 1_000_000_000n;
 }
 
-export async function subscribe(): Promise<{ hash: string; id: number }> {
+export async function subscribe(): Promise<{ hash: string; id: number | null }> {
   return { hash: "storybook", id: 7 };
 }
 

@@ -92,5 +92,44 @@ describe("useTx", () => {
       expect(result.current.error).toBeNull();
       expect(result.current.phase).toBe("success");
     });
+
+    it("ignores a second run while one is pending", async () => {
+      const fakeCtx: WriteCtx = {
+        network: "testnet",
+        source: "GBKAVFZ5GCZMMIV3ZKZL5USKFYT5DBBZTY4P5V5J75ANHWTX7GASETK4",
+        sign: vi.fn(),
+        onPhase: undefined,
+      };
+
+      const { result } = renderHook(() => useTx(), {
+        wrapper: wrapper(
+          makeWalletStub({
+            address: fakeCtx.source,
+            walletNetwork: "testnet",
+            writeCtx: () => fakeCtx,
+          }),
+        ),
+      });
+
+      let release: (value: { hash: string }) => void = () => {};
+      const first = result.current.run(
+        (_ctx: WriteCtx) =>
+          new Promise<{ hash: string }>((resolve) => {
+            release = resolve;
+          }),
+      );
+      const secondAction = vi.fn(() => Promise.resolve({ hash: "second" }));
+      const second = await result.current.run(secondAction);
+
+      expect(second).toBeNull();
+      expect(secondAction).not.toHaveBeenCalled();
+
+      await act(async () => {
+        release({ hash: "first" });
+        await first;
+      });
+
+      expect(result.current.phase).toBe("success");
+    });
   });
 });

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import QRCode from 'qrcode';
-import CopyButton from '@/components/ui/CopyButton';
+import { CopyButton } from '@/components/ui/CopyButton';
 
 export interface PlanShareProps {
   /** The plan id used to build `/plans/{id}`. */
@@ -44,19 +43,24 @@ export default function PlanShare({ planId, planName, onCopied }: PlanShareProps
     let cancelled = false;
     setQrError(null);
 
-    QRCode.toCanvas(canvas, planUrl, {
-      errorCorrectionLevel: 'M',
-      margin: 2,
-      width: 192,
-      color: {
-        dark: '#111827',
-        light: '#ffffff',
-      },
-    }).catch(() => {
-      if (!cancelled) {
-        setQrError('Unable to generate the QR code.');
-      }
-    });
+    // Load the QR code library lazily so it stays out of the initial bundle.
+    import('qrcode')
+      .then(({ default: QRCode }) =>
+        QRCode.toCanvas(canvas, planUrl, {
+          errorCorrectionLevel: 'M',
+          margin: 2,
+          width: 192,
+          color: {
+            dark: '#111827',
+            light: '#ffffff',
+          },
+        }),
+      )
+      .catch(() => {
+        if (!cancelled) {
+          setQrError('Unable to generate the QR code.');
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -90,7 +94,7 @@ export default function PlanShare({ planId, planName, onCopied }: PlanShareProps
             onFocus={(event) => event.currentTarget.select()}
             className="w-full rounded-md border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
-          <CopyButton value={planUrl} onCopied={onCopied} />
+          <CopyButton value={planUrl} />
         </div>
       </div>
 

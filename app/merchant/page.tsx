@@ -11,7 +11,7 @@ import { useMerchantPlans } from '@/hooks/usePlans';
 import { useToken } from '@/hooks/useToken';
 import { useMerchantStats } from '@/hooks/useMerchantStats';
 import { getTokenBalance } from '@/lib/contracts';
-import { MerchantChargedToday } from '@/components/merchant/ChargedToday';
+import { MerchantChargedToday, MerchantRevenueChart } from '@/components/merchant/ChargedToday';
 
 const SHARE_FLAG_KEY = 'merchant:hasSharedPlanLink';
 
@@ -154,7 +154,7 @@ export default function MerchantDashboardPage() {
 
   return (
     <RequireWallet>
-      <main className="mx-auto w-full max-w-4xl px-4 py-10">
+      <div className="mx-auto w-full max-w-4xl px-4 py-10">
         <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold">Merchant dashboard</h1>
@@ -220,6 +220,12 @@ export default function MerchantDashboardPage() {
         )}
 
         {address && <MerchantChargedToday merchant={address} />}
+
+        {address && (
+          <div className="mt-8">
+            <MerchantRevenueChart merchant={address} />
+          </div>
+        )}
 
         {showChecklist && (
           <section
@@ -341,7 +347,7 @@ export default function MerchantDashboardPage() {
             </ul>
           )}
         </section>
-      </main>
+      </div>
     </RequireWallet>
   );
 }
