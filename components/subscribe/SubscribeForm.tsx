@@ -22,6 +22,7 @@ export function SubscribeForm({ plan, token }: { plan: Plan; token: TokenInfo })
   const [choice, setChoice] = useState<CapChoice>({ cap: plan.defaultCap, error: null });
   const [understood, setUnderstood] = useState(false);
   const [subscriptionId, setSubscriptionId] = useState<number | null>(null);
+  const [subscribed, setSubscribed] = useState(false);
   const balance = useTokenBalance(plan.token, address);
 
   const onCapChange = useCallback((next: CapChoice) => {
@@ -48,7 +49,7 @@ export function SubscribeForm({ plan, token }: { plan: Plan; token: TokenInfo })
     );
   }
 
-  if (subscriptionId !== null) {
+  if (subscribed) {
     return (
       <div className="card space-y-4 p-5">
         <TxProgress
@@ -56,7 +57,11 @@ export function SubscribeForm({ plan, token }: { plan: Plan; token: TokenInfo })
           hash={tx.hash}
           error={tx.error}
           network={network}
-          successText={`Subscribed — subscription #${subscriptionId} is active.`}
+          successText={
+            subscriptionId !== null
+              ? `Subscribed — subscription #${subscriptionId} is active.`
+              : "Subscribed — your subscription is active."
+          }
         />
         <p className="text-sm text-muted">
           You can pause or cancel it any time from My subscriptions. After you cancel, no further charges can occur.
@@ -84,7 +89,10 @@ export function SubscribeForm({ plan, token }: { plan: Plan; token: TokenInfo })
         planId: plan.id,
       }),
     );
-    if (result) setSubscriptionId(result.id);
+    if (result) {
+      setSubscriptionId(result.id);
+      setSubscribed(true);
+    }
   }
 
   return (

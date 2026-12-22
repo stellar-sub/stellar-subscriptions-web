@@ -1,0 +1,27 @@
+{
+  "_comment": "Checked-in snapshot of the client-facing argument lists of stellar-sub/stellar-subscriptions-contracts (https://github.com/stellar-sub/stellar-subscriptions-contracts), covering only the contract methods this repo's lib/contracts.ts actually calls. Types are the contract's own Rust parameter types, in call order, excluding the leading `env: Env` every Soroban contract method takes implicitly. Update this file (and lib/contracts.ts's calls) together whenever the contracts repo changes one of these signatures — see #469 and docs/architecture.md.",
+  "subscription": {
+    "get_subscription": ["u64"],
+    "get_by_subscriber": ["Address"],
+    "get_by_merchant": ["Address"],
+    "get_by_subscriber_page": ["Address", "u32", "u32"],
+    "get_by_merchant_page": ["Address", "u32", "u32"],
+    "is_chargeable": ["u64"],
+    "subscribe": ["Address", "Address", "Address", "i128", "u32", "i128", "u64", "u32"],
+    "charge": ["Address", "u64"],
+    "cancel": ["Address", "u64"],
+    "pause": ["Address", "u64"],
+    "resume": ["Address", "u64"],
+    "refresh_allowance": ["Address", "Address"]
+  },
+  "plan": {
+    "get_plan": ["u64"],
+    "get_active_plans": [],
+    "get_plans_by_merchant": ["Address"],
+    "create_plan": ["Address", "String", "Address", "i128", "u32", "i128", "Option<String>"],
+    "deactivate_plan": ["Address", "u64"]
+  },
+  "registry": {
+    "get_stats": []
+  }
+}

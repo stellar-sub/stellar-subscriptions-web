@@ -35,7 +35,7 @@ ESLint rejects `TODO`, `FIXME` and `XXX` comments anywhere in the code. Put the 
 
 CI runs lint, typecheck, tests, the license check, and the build on every pull request.
 
-Required environment variables are validated by `scripts/validate-env.ts` before every build. A missing `NEXT_PUBLIC_TESTNET_*` or `NEXT_PUBLIC_MAINNET_*` variable fails the build with a clear message instead of surfacing as a silent `null` at runtime.
+Environment variables are validated by `scripts/validate-env.ts` before every build. The script loads `.env` files the way Next.js does (`.env.$(NODE_ENV).local`, `.env.local`, `.env.$(NODE_ENV)`, `.env`, with real environment variables taking precedence) and only requires variables that have no default in `lib/`, so a clean checkout builds. A partially configured Mainnet (some but not all of the `NEXT_PUBLIC_MAINNET_*` variables) still fails the build with a clear message instead of surfacing as a silent `null` at runtime.
 
 ### Bundle analysis
 

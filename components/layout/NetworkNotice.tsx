@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useWallet } from "@/hooks/useWallet";
 import { contractsFor } from "@/lib/contracts";
 import { NETWORKS } from "@/lib/stellar";
@@ -9,7 +10,7 @@ import { NETWORKS } from "@/lib/stellar";
  * a network we don't support, or the chosen network has no deployment.
  */
 export function NetworkNotice() {
-  const { address, walletNetwork, network } = useWallet();
+  const { address, walletNetwork, network, setNetwork } = useWallet();
 
   let message: string | null = null;
   if (address && !walletNetwork) {
@@ -21,6 +22,7 @@ export function NetworkNotice() {
   }
 
   if (!message) return null;
+  const notDeployed = !(address && !walletNetwork);
   return (
     <div
       role="status"
@@ -29,6 +31,20 @@ export function NetworkNotice() {
       className="border-b border-warn/30 bg-warn/10 px-4 py-2 text-center text-sm text-warn"
     >
       {message}
+      {notDeployed && (
+        <>
+          {" "}
+          <Link
+            href="/plans"
+            className="underline"
+            onClick={() => {
+              if (!address) setNetwork("testnet");
+            }}
+          >
+            Browse plans on Testnet
+          </Link>
+        </>
+      )}
     </div>
   );
 }

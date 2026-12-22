@@ -17,12 +17,15 @@ export interface ToastOptions {
   tone?: ToastTone;
   /** Auto-dismiss after this many ms. 0 keeps the toast until dismissed. */
   duration?: number;
+  /** Optional link rendered inside the toast (e.g. an explorer tx URL). */
+  href?: string;
 }
 
 interface ToastItem {
   id: number;
   message: string;
   tone: ToastTone;
+  href?: string;
 }
 
 interface ToastContextValue {
@@ -74,7 +77,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const id = nextId.current++;
       lastShown.current.set(message, { id, at: now });
       const tone = options.tone ?? "info";
-      setToasts((current) => [...current, { id, message, tone }]);
+      setToasts((current) => [...current, { id, message, tone, href: options.href }]);
       const duration = options.duration ?? 6000;
       if (duration > 0) {
         const timer = setTimeout(() => dismiss(id), duration);
@@ -112,7 +115,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               if (e.key === "Escape") dismiss(t.id);
             }}
           >
-            <p className="flex-1 text-sm">{t.message}</p>
+            <p className="flex-1 text-sm">
+              {t.message}
+              {t.href ? (
+                <>
+                  {" "}
+                  <a
+                    href={t.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2 hover:no-underline"
+                  >
+                    View transaction
+                  </a>
+                </>
+              ) : null}
+            </p>
             <button
               type="button"
               onClick={() => dismiss(t.id)}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ContractError, explorerTxUrl, type WriteCtx } from "@/lib/stellar";
+import { ContractError, checkTransaction, explorerTxUrl, type WriteCtx } from "@/lib/stellar";
 import { useWallet } from "@/hooks/useWallet";
 import { invalidateAllCaches } from "@/hooks/invalidateCaches";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -15,6 +15,8 @@ export interface TxState {
   pending: boolean;
   /** Run one write, tracking its phases. Resolves to null on failure. */
   run: <T extends TxResult>(action: (ctx: WriteCtx) => Promise<T>) => Promise<T | null>;
+  /** Re-check the status of a transaction whose confirmation timed out (#460). */
+  recheck: () => Promise<void>;
   reset: () => void;
 }
 
@@ -29,6 +31,8 @@ export function useTx(): TxState {
   const [error, setError] = useState<string | null>(null);
   // Tracks the hash we've already toasted so each successful write fires once.
   const toastedHash = useRef<string | null>(null);
+  // Guards against a second write starting while one is still in flight (#458).
+  const inFlight = useRef(false);
 
   const reset = useCallback(() => {
     setPhase("idle");
@@ -65,6 +69,8 @@ export function useTx(): TxState {
 
   const run = useCallback(
     async <T extends TxResult>(action: (ctx: WriteCtx) => Promise<T>): Promise<T | null> => {
+      if (inFlight.current) return null;
+      inFlight.current = true;
       setError(null);
       setHash(null);
       toastedHash.current = null;
@@ -78,12 +84,40 @@ export function useTx(): TxState {
       } catch (e) {
         if (e instanceof ContractError && e.detail) console.error(e.message, e.detail);
         setError(e instanceof Error ? e.message : "Something went wrong. Nothing was changed.");
-        setPhase("error");
+        // A confirm timeout still has a submitted hash worth keeping (#460).
+        if (e instanceof ContractError && e.hash) {
+          setHash(e.hash);
+          setPhase("timeout");
+        } else {
+          setPhase("error");
+        }
         return null;
+      } finally {
+        inFlight.current = false;
       }
     },
     [writeCtx],
   );
 
-  return { phase, hash, error, pending: PENDING.includes(phase), run, reset };
+  const recheck = useCallback(async () => {
+    if (!hash) return;
+    setPhase("confirming");
+    try {
+      const res = await checkTransaction(network, hash);
+      if (res.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+        setError(null);
+        setPhase("success");
+      } else if (res.status === rpc.Api.GetTransactionStatus.FAILED) {
+        setError("The transaction was included but failed, so nothing changed on-chain.");
+        setPhase("error");
+      } else {
+        setPhase("timeout");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't check the transaction. Try again in a moment.");
+      setPhase("timeout");
+    }
+  }, [hash, network]);
+
+  return { phase, hash, error, pending: PENDING.includes(phase), run, recheck, reset };
 }

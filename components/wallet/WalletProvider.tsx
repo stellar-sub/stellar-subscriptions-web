@@ -16,6 +16,32 @@ import type { Network, TxPhase } from "@/types";
 
 const REMEMBER_KEY = "subs.wallet.connected";
 
+// Storage can be blocked (private mode, disabled cookies, sandboxed frames).
+// Every access goes through these helpers so a throw never breaks the wallet.
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore: the connection still works for this session.
+  }
+}
+
+function removeStorage(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore: nothing to clean up if storage is unavailable.
+  }
+}
+
 export function isValidNetwork(v: unknown): v is Network {
   return v === "testnet" || v === "mainnet";
 }
@@ -49,14 +75,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const present = await isFreighterInstalled();
       if (cancelled) return;
       setInstalled(present);
-      if (!present || !localStorage.getItem(REMEMBER_KEY)) return;
+      if (!present || !readStorage(REMEMBER_KEY)) return;
       const existing = await currentAddress();
       if (cancelled) return;
       if (existing) {
         setAddress(existing);
         await followWallet();
       } else {
-        localStorage.removeItem(REMEMBER_KEY);
+        removeStorage(REMEMBER_KEY);
       }
     })();
     return () => {
@@ -98,7 +124,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     try {
       const connected = await freighterConnect();
       setAddress(connected);
-      localStorage.setItem(REMEMBER_KEY, "1");
+      writeStorage(REMEMBER_KEY, "1");
       await followWallet();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't connect to Freighter.");
@@ -111,12 +137,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setAddress(null);
     setWalletNetwork(null);
     setAccountSwitched(false);
-    localStorage.removeItem(REMEMBER_KEY);
+    removeStorage(REMEMBER_KEY);
   }, []);
 
   const clearAccountSwitchWarning = useCallback(() => {
     setAccountSwitched(false);
   }, []);
+
+  // Auto-clear the account-switch warning after a few seconds.
+  useEffect(() => {
+    if (!accountSwitched) return;
+    const timer = setTimeout(clearAccountSwitchWarning, 5000);
+    return () => clearTimeout(timer);
+  }, [accountSwitched, clearAccountSwitchWarning]);
 
   const setNetwork = useCallback((next: Network) => {
     if (!isValidNetwork(next)) {

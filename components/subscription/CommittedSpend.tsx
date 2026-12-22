@@ -33,9 +33,9 @@ export function CommittedSpend({ subs }: { subs: Subscription[] }) {
 }
 
 function CommittedSpendRow({ token, value }: { token: string; value: bigint }) {
-  const { data, isLoading, isError } = useToken(token);
+  const { data, loading, error } = useToken(token);
 
-  if (isLoading) {
+  if (loading) {
     return (
       <li className="text-2xl font-semibold text-fg">
         <span className="text-muted" aria-busy="true">
@@ -45,7 +45,7 @@ function CommittedSpendRow({ token, value }: { token: string; value: bigint }) {
     );
   }
 
-  if (isError || !data) {
+  if (error || !data) {
     return (
       <li className="text-2xl font-semibold text-fg">
         <span className="text-muted" role="alert">

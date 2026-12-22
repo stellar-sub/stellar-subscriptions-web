@@ -5,12 +5,14 @@ import { NextResponse, type NextRequest } from "next/server";
  * which cannot be imported here because middleware runs on the edge runtime.
  */
 const RPC_ORIGINS = [
-  process.env.NEXT_PUBLIC_TESTNET_RPC_URL || "https://soroban-testnet.stellar.org",
-  process.env.NEXT_PUBLIC_MAINNET_RPC_URL || "https://mainnet.sorobanrpc.com",
-].map((url) => new URL(url).origin);
+  ...(process.env.NEXT_PUBLIC_TESTNET_RPC_URL || "https://soroban-testnet.stellar.org").split(","),
+  ...(process.env.NEXT_PUBLIC_MAINNET_RPC_URL || "https://mainnet.sorobanrpc.com").split(","),
+]
+  .map((url) => url.trim())
+  .filter(Boolean)
+  .map((url) => new URL(url).origin);
 
-function contentSecurityPolicy(nonce: string) {
-  const isDev = process.env.NODE_ENV !== "production";
+export function contentSecurityPolicy(nonce: string, isDev: boolean) {
   return [
     "default-src 'self'",
     // Next's hydration scripts and the theme script carry the per-request nonce.
@@ -20,7 +22,7 @@ function contentSecurityPolicy(nonce: string) {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     // RPC calls only. Freighter talks to the page through its extension, not fetch.
-    `connect-src 'self' ${RPC_ORIGINS.join(" ")}`,
+    `connect-src 'self' ${[...new Set(RPC_ORIGINS)].join(" ")}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -30,7 +32,7 @@ function contentSecurityPolicy(nonce: string) {
 
 export function middleware(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
-  const csp = contentSecurityPolicy(nonce);
+  const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV !== "production");
 
   // Next reads the policy from the request headers to nonce its own scripts.
   const requestHeaders = new Headers(request.headers);

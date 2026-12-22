@@ -1,54 +1,42 @@
+import { SubStatus, type Subscription } from "@/types";
+
 export type HealthScore = "good" | "at-risk" | "critical";
 
 /** Alias kept for compatibility with components that import HealthLevel. */
 export type HealthLevel = HealthScore;
 
-export interface Subscription {
-  id: string;
-  amount: number;
-  currency?: string;
-  status?: string;
-}
-
+/** A token balance keyed by token contract id, in base units. */
 export interface Balance {
-  currency: string;
-  amount: number;
+  token: string;
+  amount: bigint;
 }
 
+/** A token allowance keyed by token contract id, in base units. */
 export interface Allowance {
-  currency: string;
-  amount: number;
+  token: string;
+  amount: bigint;
 }
-
-const LIVE_STATUSES = new Set(["active", "live", "trialing"]);
 
 function isLive(sub: Subscription): boolean {
-  if (!sub.status) return true;
-  return LIVE_STATUSES.has(sub.status.toLowerCase());
+  return sub.status === SubStatus.Active;
 }
 
 function getBalanceFor(
   balances: Balance[],
-  currency: string | undefined
-): number | undefined {
-  if (!currency) {
-    return balances.length > 0 ? balances[0].amount : undefined;
-  }
+  token: string
+): bigint | undefined {
   const match = balances.find(
-    (b) => b.currency.toLowerCase() === currency.toLowerCase()
+    (b) => b.token.toLowerCase() === token.toLowerCase()
   );
   return match ? match.amount : undefined;
 }
 
 function getAllowanceFor(
   allowances: Allowance[],
-  currency: string | undefined
-): number | undefined {
-  if (!currency) {
-    return allowances.length > 0 ? allowances[0].amount : undefined;
-  }
+  token: string
+): bigint | undefined {
   const match = allowances.find(
-    (a) => a.currency.toLowerCase() === currency.toLowerCase()
+    (a) => a.token.toLowerCase() === token.toLowerCase()
   );
   return match ? match.amount : undefined;
 }
@@ -67,23 +55,23 @@ export function scoreHealth(
   let atRisk = false;
 
   for (const sub of liveSubs) {
-    const balance = getBalanceFor(balances, sub.currency);
-    const allowance = getAllowanceFor(allowances, sub.currency);
+    const balance = getBalanceFor(balances, sub.token);
+    const allowance = getAllowanceFor(allowances, sub.token);
 
-    // Critical: zero allowance for this subscription's currency.
-    if (allowance !== undefined && allowance <= 0) {
+    // Critical: zero allowance for this subscription's token.
+    if (allowance !== undefined && allowance <= 0n) {
       return "critical";
     }
 
     // Critical: insufficient balance for the next charge.
-    if (balance !== undefined && balance < sub.amount) {
+    if (balance !== undefined && balance < sub.amountPerPeriod) {
       return "critical";
     }
 
     // At-risk: balance covers fewer than 3 charges.
-    if (balance !== undefined && sub.amount > 0) {
-      const chargesCovered = balance / sub.amount;
-      if (chargesCovered < 3) {
+    if (balance !== undefined && sub.amountPerPeriod > 0n) {
+      const chargesCovered = balance / sub.amountPerPeriod;
+      if (chargesCovered < 3n) {
         atRisk = true;
       }
     }

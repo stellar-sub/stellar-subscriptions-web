@@ -3,10 +3,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTx } from '@/hooks/useTx';
 import { useLedger } from '@/hooks/useLedger';
+import { useWallet } from '@/hooks/useWallet';
 import { charge } from '@/lib/contracts';
-import { ContractError } from '@/lib/errors';
-import type { Subscription } from '@/lib/types';
-import { TxProgress } from '@/components/tx/TxProgress';
+import { ContractError } from '@/lib/stellar';
+import { SubStatus, type Subscription } from '@/types';
+import { TxProgress } from '@/components/ui/TxProgress';
 
 export interface ChargeButtonProps {
   subscription: Subscription;
@@ -29,13 +30,14 @@ export function ChargeButton({
   disabledReason,
   className,
 }: ChargeButtonProps) {
-  const { run, status, error, reset } = useTx();
-  const { ledger } = useLedger();
+  const { run, phase, hash, error, reset } = useTx();
+  const { network } = useWallet();
+  const { sequence: ledger } = useLedger(network);
   const [refusal, setRefusal] = useState<string | null>(null);
 
   const notDueReason = useMemo<string | null>(() => {
     if (disabledReason) return disabledReason;
-    if (subscription.status !== 'Active') {
+    if (subscription.status !== SubStatus.Active) {
       return `Subscription is not active (status: ${subscription.status}).`;
     }
     if (BigInt(subscription.totalCharged) >= BigInt(subscription.totalCap)) {
@@ -55,14 +57,18 @@ export function ChargeButton({
     return null;
   }, [disabledReason, subscription, ledger]);
 
-  const isDisabled = notDueReason !== null || status === 'pending';
+  const isDisabled = notDueReason !== null || phase === 'pending';
 
   const handleClick = useCallback(async () => {
     setRefusal(null);
     reset();
     try {
-      await run(() => charge(subscription.id));
-      onCharged?.(subscription);
+      const result = await run((ctx) => charge(ctx, subscription.id));
+      if (result !== null) {
+        onCharged?.(subscription);
+      } else {
+        setRefusal('Charge failed: the contract refused the transaction.');
+      }
     } catch (err) {
       if (err instanceof ContractError) {
         setRefusal(err.message);
@@ -88,7 +94,7 @@ export function ChargeButton({
         title={notDueReason ?? undefined}
         aria-describedby={notDueReason ? 'charge-button-reason' : undefined}
       >
-        {status === 'pending' ? 'Charging…' : 'Charge'}
+        {phase === 'pending' ? 'Charging…' : 'Charge'}
       </button>
       {notDueReason && (
         <p id="charge-button-reason" role="note">
@@ -96,8 +102,11 @@ export function ChargeButton({
         </p>
       )}
       <TxProgress
-        status={status}
+        phase={phase}
+        hash={hash}
         error={displayError}
+        network={network}
+        successText="Charge submitted"
         withCheck
       />
     </div>

@@ -32,16 +32,12 @@ export default defineConfig({
         "node_modules/@mswjs/interceptors/lib/node/interceptors/fetch/node.js",
       ),
     },
-    // Drop "browser" so packages that export null for that condition don't
-    // break.  "node" first so server-only sub-paths resolve correctly.
-    conditions: ["node", "module", "import", "default"],
-    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
     // `browser` is intentionally omitted: msw/node exports `browser: null`
     // which causes vite to fail when `browser` is listed as a condition.
     // Tests run in jsdom so browser-specific entry points aren't needed;
     // packages that have only a browser build still resolve via `default`.
-    conditions: ["module", "import", "default"],
-    conditions: ["node", "browser", "module", "import", "default"],
+    // "node" first so server-only sub-paths resolve correctly.
+    conditions: ["node", "module", "import", "default"],
   },
   test: {
     environment: "jsdom",
@@ -51,15 +47,6 @@ export default defineConfig({
     exclude: ["node_modules", ".next"],
     server: {
       deps: {
-        // Inline most node_modules so source maps resolve to .ts source files.
-        // Exclude vitest/its runner internals to prevent duplicate module
-        // instances (which break beforeAll/afterAll suite registration).
-        inline: [/node_modules\/(?!vitest|@vitest)/],
-        // Inline most dependencies so their source maps are resolved and stack
-        // traces point to .ts source files rather than compiled .js output.
-        // vitest's own packages must NOT be inlined — doing so breaks the
-        // suite-context tracking that beforeAll/afterAll rely on.
-        inline: [/node_modules\/(?!vitest)/],
         // Inline most third-party deps so source maps resolve to .ts files.
         // Exclude vitest's own runner/utils (inlining them creates duplicate
         // module instances that break suite tracking) and msw + interceptors
@@ -70,13 +57,20 @@ export default defineConfig({
     },
     coverage: {
       provider: "v8",
-      include: ["lib/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"],
+      include: [
+        "lib/**/*.{ts,tsx}",
+        "components/**/*.{ts,tsx}",
+        "hooks/**/*.{ts,tsx}",
+        "app/**/*.{ts,tsx}",
+      ],
       reporter: ["text"],
       // Floors sit just below today's numbers so a drop fails but today passes.
       // Raise them as the missing component and lib tests land.
       thresholds: {
-        "lib/**": { statements: 35, branches: 85, functions: 45, lines: 35 },
+        "lib/**": { statements: 40, branches: 85, functions: 45, lines: 40 },
         "components/**": { statements: 50, branches: 80, functions: 60, lines: 50 },
+        "hooks/**": { statements: 40, branches: 70, functions: 40, lines: 40 },
+        "app/**": { statements: 30, branches: 60, functions: 30, lines: 30 },
       },
     },
   },

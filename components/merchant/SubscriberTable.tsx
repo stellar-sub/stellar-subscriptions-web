@@ -4,72 +4,44 @@ import { useCallback, useContext, useMemo } from 'react';
 import { WalletContext } from '@/hooks/useWallet';
 import { useSubscriptionNotes } from '@/hooks/useSubscriptionNotes';
 import { useToken } from '@/hooks/useToken';
-import type { Network } from '@/types';
+import { buildCsv } from '@/lib/csv';
+import { AddressLink } from '@/components/ui/AddressLink';
+import { formatAmount } from '@/lib/format';
+import type { Network, Subscription } from '@/types';
 
-export interface Subscriber {
-  id?: number | string;
-  address: string;
-  tokenSymbol: string;
-  tokenAddress: string;
-  rawAmount: bigint | string;
-  decimals: number;
-  status: string;
-}
-
-interface SubscriberTableProps {
-  subscribers: Subscriber[];
+export interface SubscriberTableProps {
+  subscribers: Subscription[];
   fileName?: string;
   network?: Network;
 }
 
-function formatAmount(rawAmount: bigint | string, decimals: number): string {
-  const raw = typeof rawAmount === 'bigint' ? rawAmount.toString() : rawAmount.trim();
-  const negative = raw.startsWith('-');
-  const digits = negative ? raw.slice(1) : raw;
-  if (!/^\d+$/.test(digits)) return raw;
-  if (decimals <= 0) return `${negative ? '-' : ''}${digits}`;
-  const padded = digits.padStart(decimals + 1, '0');
-  const intPart = padded.slice(0, padded.length - decimals);
-  const fracPart = padded.slice(padded.length - decimals).replace(/0+$/, '');
-  return fracPart.length > 0 ? `${negative ? '-' : ''}${intPart}.${fracPart}` : `${negative ? '-' : ''}${intPart}`;
+function buildSubscribersCsv(rows: Array<{ address: string; tokenAddress: string; rawAmount: string; formattedDisplay: string; status: string }>): string {
+  const header = ['Subscriber Address', 'Token Address', 'Raw Amount', 'Formatted Amount', 'Status'];
+  const data = rows.map((r) => [r.address, r.tokenAddress, r.rawAmount, r.formattedDisplay, r.status]);
+  return buildCsv([header, ...data]);
 }
 
-function escapeCsvField(value: string): string {
-  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
-}
-
-function buildCsv(subscribers: Subscriber[]): string {
-  const header = ['Subscriber Address', 'Token Symbol', 'Token Address', 'Raw Amount', 'Formatted Amount', 'Status'];
-  const rows = subscribers.map((s) => [
-    s.address, s.tokenSymbol, s.tokenAddress,
-    typeof s.rawAmount === 'bigint' ? s.rawAmount.toString() : s.rawAmount.trim(),
-    `${formatAmount(s.rawAmount, s.decimals)} ${s.tokenSymbol}`,
-    s.status,
-  ]);
-  return [header, ...rows].map((row) => row.map((f) => escapeCsvField(String(f))).join(',')).join('\r\n');
-}
-
-function TokenSymbol({ tokenAddress }: { tokenAddress: string }) {
+function TokenCell({ tokenAddress, amount }: { tokenAddress: string; amount: bigint }) {
   const { data } = useToken(tokenAddress);
-  return <>{data?.symbol ?? `${tokenAddress.slice(0, 4)}…${tokenAddress.slice(-4)}`}</>;
+  const decimals = data?.decimals ?? 7;
+  const symbol = data?.symbol ?? `${tokenAddress.slice(0, 4)}…${tokenAddress.slice(-4)}`;
+  return <>{formatAmount(amount, decimals)} {symbol}</>;
 }
 
-export default function SubscriberTable({ subscribers, fileName = 'subscribers.csv', network }: SubscriberTableProps) {
+export function SubscriberTable({ subscribers, fileName = 'subscribers.csv', network }: SubscriberTableProps) {
   const wallet = useContext(WalletContext);
   const notesNetwork = network ?? wallet?.network ?? 'testnet';
   const { getNote, setNote } = useSubscriptionNotes(notesNetwork);
 
-  const rows = useMemo(
-    () => subscribers.map((s) => ({
-      ...s,
-      formattedDisplay: `${formatAmount(s.rawAmount, s.decimals)} ${s.tokenSymbol}`,
-    })),
-    [subscribers],
-  );
-
   const handleDownloadCsv = useCallback(() => {
-    const csv = buildCsv(subscribers);
+    const rows = subscribers.map((s) => ({
+      address: s.subscriber,
+      tokenAddress: s.token,
+      rawAmount: s.amountPerPeriod.toString(),
+      formattedDisplay: s.amountPerPeriod.toString(),
+      status: String(s.status),
+    }));
+    const csv = buildSubscribersCsv(rows);
     const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -95,24 +67,26 @@ export default function SubscriberTable({ subscribers, fileName = 'subscribers.c
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 ? (
+          {subscribers.length === 0 ? (
             <tr><td colSpan={4} className="py-6 text-center text-muted">No subscribers yet.</td></tr>
           ) : (
-            rows.map((row) => {
-              const noteKey = row.id ?? `${row.address}-${row.tokenAddress}`;
+            subscribers.map((sub) => {
+              const noteKey = `${sub.subscriber}-${sub.token}-${sub.id}`;
               return (
-                <tr key={`${row.address}-${row.tokenAddress}`} className="border-t border-line">
-                  <td className="py-2 pr-4 font-mono text-xs text-fg">{row.address}</td>
-                  <td className="py-2 pr-4 text-fg">{row.formattedDisplay}</td>
-                  <td className="py-2 pr-4 text-fg">{row.status}</td>
+                <tr key={noteKey} className="border-t border-line">
+                  <td className="py-2 pr-4 text-fg"><AddressLink address={sub.subscriber} /></td>
+                  <td className="py-2 pr-4 text-fg">
+                    <TokenCell tokenAddress={sub.token} amount={sub.amountPerPeriod} />
+                  </td>
+                  <td className="py-2 pr-4 text-fg">{String(sub.status)}</td>
                   <td className="py-2">
                     <input
                       key={`${notesNetwork}:${noteKey}`}
                       type="text"
-                      defaultValue={getNote(String(noteKey))}
-                      onBlur={(e) => setNote(String(noteKey), e.target.value)}
+                      defaultValue={getNote(noteKey)}
+                      onBlur={(e) => setNote(noteKey, e.target.value)}
                       placeholder="Add a note"
-                      aria-label={`Note for subscriber ${row.address}`}
+                      aria-label={`Note for subscriber ${sub.subscriber}`}
                       className="w-full min-w-40 rounded border border-line bg-surface px-2 py-1 text-sm"
                     />
                   </td>
@@ -125,3 +99,5 @@ export default function SubscriberTable({ subscribers, fileName = 'subscribers.c
     </div>
   );
 }
+
+export default SubscriberTable;

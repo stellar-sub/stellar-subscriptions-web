@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { nativeTokenId, getTokenInfo } from '@/lib/contracts';
-import { useWallet } from '@/lib/wallet';
+import { nativeTokenId } from '@/lib/contracts';
+import { useToken } from '@/hooks/useToken';
+import type { Network } from '@/types';
+import { useWallet } from '@/hooks/useWallet';
 
 export type TokenSelectMode = 'native' | 'custom';
 
@@ -24,7 +26,7 @@ export interface TokenSelectValue {
 
 export interface TokenSelectProps {
   /** The network the plan is billed on (e.g. 'testnet' | 'mainnet'). */
-  network: string;
+  network: Network;
   /** Controlled selected token id. */
   value?: string;
   /** Called whenever the selection or its validity changes. */
@@ -48,73 +50,7 @@ export function isValidContractId(id: string): boolean {
   return /^[A-Z2-7]{56}$/.test(trimmed);
 }
 
-interface UseTokenResult {
-  info: TokenInfo | null;
-  loading: boolean;
-  error: string | null;
-}
-
-/**
- * Reads token symbol/decimals via getTokenInfo. Skips the network call entirely
- * when the id is malformed.
- */
-export function useToken(tokenId: string | null): UseTokenResult {
-  const [info, setInfo] = useState<TokenInfo | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (!tokenId) {
-      setInfo(null);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
-    // Reject malformed ids before any network call.
-    if (!isValidContractId(tokenId)) {
-      setInfo(null);
-      setLoading(false);
-      setError('Not a valid contract id.');
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    setInfo(null);
-
-    getTokenInfo(tokenId)
-      .then((result) => {
-        if (cancelled) return;
-        if (!result || typeof result.symbol !== 'string' || typeof result.decimals !== 'number') {
-          setInfo(null);
-          setError('This token could not be read. Check the contract id and network.');
-          return;
-        }
-        setInfo({ symbol: result.symbol, decimals: result.decimals });
-        setError(null);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setInfo(null);
-        setError('This token could not be read. Check the contract id and network.');
-      })
-      .finally(() => {
-        if (cancelled) return;
-        setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [tokenId]);
-
-  return { info, loading, error };
-}
-
-export default function TokenSelect({
+export function TokenSelect({
   network,
   value,
   onChange,
@@ -170,7 +106,8 @@ export default function TokenSelect({
         ? trimmedPasted
         : null;
 
-  const { info, loading, error } = useToken(tokenToRead);
+  const { data, loading, error } = useToken(tokenToRead ?? undefined);
+  const info = data ?? null;
 
   const unreadable = mode === 'custom' && tokenToRead !== null && !loading && error !== null;
   const invalid = pastedInvalid;
@@ -298,3 +235,4 @@ export default function TokenSelect({
     </div>
   );
 }
+export default TokenSelect;

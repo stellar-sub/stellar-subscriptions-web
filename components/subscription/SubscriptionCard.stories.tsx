@@ -23,7 +23,7 @@ const base: Subscription = {
 const meta = {
   title: "Subscription/SubscriptionCard",
   component: SubscriptionCard,
-  args: { sub: base, onChanged: () => {} },
+  args: { sub: base },
 } satisfies Meta<typeof SubscriptionCard>;
 
 export default meta;

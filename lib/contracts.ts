@@ -12,7 +12,9 @@ import {
   LEDGER_SECONDS,
   NETWORKS,
   arg,
+  eventWindowStart,
   getEventWindow,
+  getServer,
   invokeContract,
   readContract,
   walkEvents,
@@ -238,6 +240,50 @@ export async function getSubscriptionsByMerchant(network: Network, merchant: str
   return raw.map(decodeSubscription);
 }
 
+/** Default page size for the paged subscription views. */
+export const SUBSCRIPTION_PAGE_SIZE = 50;
+
+/** One page of a subscription history, plus whether more entries follow. */
+export interface SubscriptionPage {
+  items: Subscription[];
+  /** True when the contract returned a full page, so another page may exist. */
+  hasMore: boolean;
+}
+
+export async function getSubscriptionsBySubscriberPage(
+  network: Network,
+  subscriber: string,
+  offset: number,
+  limit: number = SUBSCRIPTION_PAGE_SIZE,
+): Promise<SubscriptionPage> {
+  const raw = await readContract<Raw[]>(
+    network,
+    ids(network).subscription,
+    "get_by_subscriber_page",
+    [arg.address(subscriber), arg.u32(offset), arg.u32(limit)],
+    SUBSCRIPTION_ERRORS,
+  );
+  const items = raw.map(decodeSubscription);
+  return { items, hasMore: items.length >= limit };
+}
+
+export async function getSubscriptionsByMerchantPage(
+  network: Network,
+  merchant: string,
+  offset: number,
+  limit: number = SUBSCRIPTION_PAGE_SIZE,
+): Promise<SubscriptionPage> {
+  const raw = await readContract<Raw[]>(
+    network,
+    ids(network).subscription,
+    "get_by_merchant_page",
+    [arg.address(merchant), arg.u32(offset), arg.u32(limit)],
+    SUBSCRIPTION_ERRORS,
+  );
+  const items = raw.map(decodeSubscription);
+  return { items, hasMore: items.length >= limit };
+}
+
 /** The contract's own answer to "would a charge pass every check right now?" */
 export async function isChargeable(network: Network, id: number): Promise<boolean> {
   return Boolean(
@@ -391,6 +437,7 @@ export interface SubscribeInput {
   intervalLedgers: number;
   totalCap: bigint;
   planId: number;
+  trialLedgers?: number;
 }
 
 /**
@@ -398,7 +445,7 @@ export interface SubscribeInput {
  * terms and approves the contract to pull up to the cap from their balance.
  * Returns the new subscription id.
  */
-export async function subscribe(ctx: WriteCtx, input: SubscribeInput): Promise<TxResult & { id: number }> {
+export async function subscribe(ctx: WriteCtx, input: SubscribeInput): Promise<TxResult & { id: number | null }> {
   const result = await invokeContract(
     ctx,
     ids(ctx.network).subscription,
@@ -411,10 +458,21 @@ export async function subscribe(ctx: WriteCtx, input: SubscribeInput): Promise<T
       arg.u32(input.intervalLedgers),
       arg.i128(input.totalCap),
       arg.u64(input.planId),
+      arg.u32(input.trialLedgers ?? 0),
     ],
     SUBSCRIPTION_ERRORS,
   );
-  return { ...result, id: toNumber(result.returnValue) };
+  // The transaction is confirmed either way; if the return value is missing or
+  // unreadable we still report success with the hash rather than throwing.
+  let id: number | null = null;
+  if (result.returnValue !== undefined) {
+    try {
+      id = toNumber(result.returnValue);
+    } catch {
+      id = null;
+    }
+  }
+  return { ...result, id };
 }
 
 /**
@@ -467,6 +525,7 @@ export function refreshAllowance(ctx: WriteCtx, token: string): Promise<TxResult
 
 export interface CreatePlanInput {
   name: string;
+  description?: string | null;
   token: string;
   amountPerPeriod: bigint;
   intervalLedgers: number;
@@ -476,6 +535,9 @@ export interface CreatePlanInput {
 // Callers must call `invalidatePlans` (hooks/usePlans.ts) after this succeeds:
 // creating a plan changes the plan cache.
 export async function createPlan(ctx: WriteCtx, input: CreatePlanInput): Promise<TxResult & { id: number }> {
+  if (input.description != null && new TextEncoder().encode(input.description).length > 256) {
+    throw new Error("Plan descriptions must be at most 256 UTF-8 bytes.");
+  }
   const result = await invokeContract(
     ctx,
     ids(ctx.network).plan,
@@ -487,6 +549,7 @@ export async function createPlan(ctx: WriteCtx, input: CreatePlanInput): Promise
       arg.i128(input.amountPerPeriod),
       arg.u32(input.intervalLedgers),
       arg.i128(input.defaultCap),
+      input.description == null ? xdr.ScVal.scvVoid() : arg.string(input.description),
     ],
     PLAN_ERRORS,
   );
@@ -512,13 +575,6 @@ export function deactivatePlan(ctx: WriteCtx, planId: number): Promise<TxResult>
 
 // ---- events ----
 
-/**
- * The node's oldest retained ledger advances every few seconds; starting a
- * little inside the window avoids "startLedger must be within the ledger
- * range" when it moves between our two requests.
- */
-const WINDOW_MARGIN = 200;
-
 export function decodeChargeEvent(event: rpc.Api.EventResponse): ChargeEvent {
   const data = scValToNative(event.value) as Raw;
   return {
@@ -540,6 +596,8 @@ export interface ChargeEventsResult {
   fromLedger: number;
   /** The latest ledger the node reported when the walk finished. */
   latestLedger: number;
+  /** True when the walk stopped at `MAX_PAGES` before reaching the latest ledger. */
+  truncated: boolean;
 }
 
 /**
@@ -552,7 +610,6 @@ export async function getChargeEvents(
   network: Network,
   merchant: string,
 ): Promise<ChargeEventsResult> {
-  const server = getServer(network);
   const { oldest } = await getEventWindow(network);
   const filters: rpc.Api.EventFilter[] = [
     {
@@ -565,8 +622,42 @@ export async function getChargeEvents(
   ];
 
   const fromLedger = oldest + WINDOW_MARGIN;
+  const { events, latestLedger } = await walkEvents(network, filters, decodeChargeEvent, fromLedger);
+  const { events, latestLedger, truncated } = await walkEvents(server, filters, decodeChargeEvent, fromLedger);
+  return { events, fromLedger, latestLedger, truncated };
+  const fromLedger = eventWindowStart(oldest);
   const { events, latestLedger } = await walkEvents(server, filters, decodeChargeEvent, fromLedger);
   return { events, fromLedger, latestLedger };
+}
+
+/**
+ * Every `charged` event for one subscription that the RPC node still holds.
+ * RPC nodes keep a limited window of recent ledgers, so this is recent
+ * history, not all-time history. Older history needs an indexer.
+ */
+export async function getAllCharges(
+  network: Network,
+  subscriptionId: number,
+): Promise<ChargeEvent[]> {
+  const server = getServer(network);
+  const { oldest } = await getEventWindow(network);
+  const filters: rpc.Api.EventFilter[] = [
+    {
+      type: "contract",
+      contractIds: [ids(network).subscription],
+      topics: [
+        [
+          nativeToScVal("charged", { type: "symbol" }).toXDR("base64"),
+          arg.u64(subscriptionId).toXDR("base64"),
+          "*",
+        ],
+      ],
+    },
+  ];
+
+  const fromLedger = oldest + WINDOW_MARGIN;
+  const { events } = await walkEvents(server, filters, decodeChargeEvent, fromLedger);
+  return events;
 }
 
 /**

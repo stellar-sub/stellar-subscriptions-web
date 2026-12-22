@@ -1,6 +1,3 @@
-I need to see the source file to write accurate tests. Since I only have the test file's current content (empty), I'll write tests based on the described API and the plan step. Let me infer the likely signatures from the function names and the plan.
-
-```typescript
 import { describe, it, expect } from 'vitest';
 import {
   describeAffordability,
@@ -96,37 +93,55 @@ describe('describeAffordability', () => {
 
 describe('getAffordabilityInfo', () => {
   it('reports sufficient when balance covers the charge', () => {
-    const info = getAffordabilityInfo(100n, 500n);
+    const info = getAffordabilityInfo(100n, 500n, 10n, 'XLM', 7);
     expect(info.sufficient).toBe(true);
   });
 
   it('reports insufficient when balance does not cover the charge', () => {
-    const info = getAffordabilityInfo(100n, 50n);
+    const info = getAffordabilityInfo(100n, 50n, 10n, 'XLM', 7);
     expect(info.sufficient).toBe(false);
   });
 
   it('includes a shortfall message when insufficient', () => {
-    const info = getAffordabilityInfo(100n, 50n);
+    const info = getAffordabilityInfo(100n, 50n, 10n, 'XLM', 7);
     expect(info.sufficient).toBe(false);
     expect(typeof info.message).toBe('string');
     expect(info.message.length).toBeGreaterThan(0);
   });
 
+  it('formats the shortfall using the token decimals', () => {
+    const info = getAffordabilityInfo(0n, 10_000_000n, 10_000_000n, 'XLM', 7);
+    expect(info.sufficient).toBe(false);
+    expect(info.message).toContain('Balance short by 1 XLM.');
+  });
+
+  it('formats fractional shortfalls using the token decimals', () => {
+    const info = getAffordabilityInfo(0n, 12_500_000n, 12_500_000n, 'XLM', 7);
+    expect(info.message).toContain('Balance short by 1.25 XLM.');
+  });
+
   it('reports chargesAffordable for a normal balance', () => {
-    const info = getAffordabilityInfo(100n, 500n);
+    const info = getAffordabilityInfo(100n, 500n, 10n, 'XLM', 7);
     expect(info.chargesAffordable).toBe(5n);
   });
 
   it('handles balance > 1000 * amountPerCharge', () => {
     const amountPerCharge = 10n;
     const balance = 1000n * amountPerCharge + 500n;
-    const info = getAffordabilityInfo(amountPerCharge, balance);
+    const info = getAffordabilityInfo(amountPerCharge, balance, 10n, 'XLM', 7);
     expect(info.sufficient).toBe(true);
     expect(info.chargesAffordable).toBeGreaterThan(1000n);
   });
 
   it('handles amountPerCharge === 0n', () => {
-    const info = getAffordabilityInfo(0n, 500n);
+    const info = getAffordabilityInfo(0n, 500n, 0n, 'XLM', 7);
     expect(typeof info.sufficient).toBe('boolean');
+  });
+
+  it('does not throw when amountPerCharge is 0n', () => {
+    const info = getAffordabilityInfo(100n, 0n, 0n, 'XLM');
+    expect(info.chargesAffordable).toBe(0n);
+    expect(info.sufficient).toBe(true);
+    expect(info.message).toContain('No charges configured');
   });
 });

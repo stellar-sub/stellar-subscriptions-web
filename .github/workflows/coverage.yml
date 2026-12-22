@@ -23,6 +23,6 @@ jobs:
 
       - run: npm ci
 
-      # Prints the coverage table and fails if lib/ or components/ drop below
-      # the thresholds in vitest.config.ts.
+      # Prints the coverage table and fails if lib/, components/, hooks/ or
+      # app/ drop below the thresholds in vitest.config.ts.
       - run: npm run test:coverage

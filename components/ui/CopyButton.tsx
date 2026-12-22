@@ -6,10 +6,12 @@ export function CopyButton({
   value,
   label = "Copy",
   iconOnly = false,
+  onCopied,
 }: {
   value: string;
   label?: string;
   iconOnly?: boolean;
+  onCopied?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -23,6 +25,7 @@ export function CopyButton({
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      onCopied?.();
     } catch {
       setCopied(false);
     }
