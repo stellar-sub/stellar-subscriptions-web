@@ -59,8 +59,38 @@ describe("ConnectButton", () => {
       address: "GBKAVFZ5GCZMMIV3ZKZL5USKFYT5DBBZTY4P5V5J75ANHWTX7GASETK4",
     });
     fireEvent.click(screen.getByRole("button", { name: /GBKAVF/i }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /disconnect/i }));
+    fireEvent.click(screen.getByRole("button", { name: /disconnect/i }));
     expect(contextValue.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  // ── disclosure, not a fake ARIA menu (#473) ───────────────────────────────
+
+  it("does not claim the ARIA menu pattern it never implements arrow-key/typeahead behavior for", () => {
+    renderWithWallet({ address: "GBKAVFZ5GCZMMIV3ZKZL5USKFYT5DBBZTY4P5V5J75ANHWTX7GASETK4" });
+    const trigger = screen.getByRole("button", { name: /GBKAVF/i });
+    expect(trigger).not.toHaveAttribute("aria-haspopup");
+    fireEvent.click(trigger);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+  });
+
+  it("closes on Escape and returns focus to the trigger button", () => {
+    renderWithWallet({ address: "GBKAVFZ5GCZMMIV3ZKZL5USKFYT5DBBZTY4P5V5J75ANHWTX7GASETK4" });
+    const trigger = screen.getByRole("button", { name: /GBKAVF/i });
+    fireEvent.click(trigger);
+    expect(screen.getByText(/GBKAVFZ5GCZMMIV3ZKZL5USKFYT5DBBZTY4P5V5J75ANHWTX7GASETK4/)).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByText(/GBKAVFZ5GCZMMIV3ZKZL5USKFYT5DBBZTY4P5V5J75ANHWTX7GASETK4/)).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("returns focus to the trigger after disconnecting", () => {
+    renderWithWallet({ address: "GBKAVFZ5GCZMMIV3ZKZL5USKFYT5DBBZTY4P5V5J75ANHWTX7GASETK4" });
+    const trigger = screen.getByRole("button", { name: /GBKAVF/i });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: /disconnect/i }));
+    expect(trigger).toHaveFocus();
   });
 
   it("shows the connect error accessibly", () => {
